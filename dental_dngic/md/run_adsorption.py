@@ -266,23 +266,43 @@ def calibrate_water(name="methyl_phosphate", n_start=440, threads=4, target=0.99
 
 
 def run(name, ns_per_window=0.3, threads=4, eq_ps=40):
+    """Umbrella sampling, resumable.
+
+    Completed windows are kept in <name>_umbrella.npz and the simulation
+    state is checkpointed to <name>_state.xml after each window. On restart,
+    finished windows are skipped; the run continues from the checkpoint, or,
+    if there is none, from a freshly built system re-equilibrated (100 ps)
+    at the first unfinished window.
+    """
     b = build(name)
     sim = _sim(b, threads)
-    sim.minimizeEnergy(maxIterations=2000)
-    sim.context.setVelocitiesToTemperature(300 * u.kelvin)
-    # Equilibrate with the adsorbate held at the far window
-    sim.context.setParameter("z0_umb", (b["z_surf"] + Z_WINDOWS[-1]) / 10.0)
-    sim.step(int(100 / DT_PS))
+    npz_path = os.path.join(OUT, f"{name}_umbrella.npz")
+    state_path = os.path.join(OUT, f"{name}_state.xml")
+    samples = dict(np.load(npz_path)) if os.path.exists(npz_path) else {}
+    todo = [z for z in Z_WINDOWS[::-1] if f"{z:.2f}" not in samples]
+    if not todo:
+        print(f"{name}: all windows done", flush=True)
+        return
+    if samples and os.path.exists(state_path):
+        sim.loadState(state_path)
+        print(f"{name}: resuming from checkpoint, {len(samples)} windows done", flush=True)
+    else:
+        sim.minimizeEnergy(maxIterations=2000)
+        sim.context.setVelocitiesToTemperature(300 * u.kelvin)
+        sim.context.setParameter("z0_umb", (b["z_surf"] + todo[0]) / 10.0)
+        sim.step(int(100 / DT_PS))
+        if samples:
+            print(f"{name}: no checkpoint; re-equilibrated at {todo[0]:.2f} A, "
+                  f"{len(samples)} windows done", flush=True)
     rho = water_density(sim, b)
     meta = {"name": name, "smiles": MOLECULES[name][0], "ca_sigma": CA_SIGMA, "k_umb": K_UMB,
             "windows": Z_WINDOWS.tolist(), "ns_per_window": ns_per_window,
             "n_atoms": b["topology"].getNumAtoms(), "n_water": b["n_water"],
             "net_charge": b["net_charge"], "bulk_water_density": rho}
     print(json.dumps(meta), flush=True)
-    samples = {}
     t0 = time.time()
     # Walk the restraint from far to near; each window starts from the previous
-    for z0 in Z_WINDOWS[::-1]:
+    for z0 in todo:
         sim.context.setParameter("z0_umb", (b["z_surf"] + z0) / 10.0)
         sim.step(int(eq_ps / DT_PS))
         n = int(ns_per_window * 1000 / DT_PS / SAMPLE_EVERY)
@@ -293,7 +313,8 @@ def run(name, ns_per_window=0.3, threads=4, eq_ps=40):
         samples[f"{z0:.2f}"] = zs
         print(f"  window {z0:5.2f} A: mean {zs.mean():5.2f} +/- {zs.std():.2f}  "
               f"({time.time() - t0:.0f} s)", flush=True)
-        np.savez(os.path.join(OUT, f"{name}_umbrella.npz"), **samples)
+        np.savez(npz_path, **samples)
+        sim.saveState(state_path)
     with open(os.path.join(OUT, f"{name}_meta.json"), "w") as fh:
         json.dump(meta, fh, indent=1)
     app.PDBFile.writeFile(b["topology"], sim.context.getState(getPositions=True).getPositions(),
