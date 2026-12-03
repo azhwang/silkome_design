@@ -58,7 +58,7 @@ strain tends to overstate cusp deflection relative to 3D teeth.
 end-members (an assumption). Acceptance: early interface tension <= half
 the bond strength, and 7-day mean wall stress within +/-3 MPa.
 
-* Window: **phi = 0.50-0.75** meets both criteria in >= 90 % of draws;
+* Window: **phi = 0.45-0.75** meets both criteria in >= 90 % of draws;
   best **phi = 0.60** (98 %). There, early tension is 6.2 MPa (median),
   about 30 % below bulk-fill and 60 % below conventional composite, and
   walls end slightly compressed (-1.4 MPa) at 7 days, which helps seal.
