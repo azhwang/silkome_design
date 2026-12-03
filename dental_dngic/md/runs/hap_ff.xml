@@ -1,0 +1,29 @@
+<ForceField>
+ <AtomTypes>
+  <Type name="hap-Ca" class="hap-Ca" element="Ca" mass="40.078"/>
+  <Type name="hap-P" class="hap-P" element="P" mass="30.974"/>
+  <Type name="hap-Op" class="hap-Op" element="O" mass="15.999"/>
+  <Type name="hap-Oh" class="hap-Oh" element="O" mass="15.999"/>
+  <Type name="hap-Ho" class="hap-Ho" element="H" mass="1.008"/>
+ </AtomTypes>
+ <Residues>
+  <Residue name="HCA"><Atom name="CA" type="hap-Ca"/></Residue>
+  <Residue name="HPO"><Atom name="P" type="hap-P"/><Atom name="O1" type="hap-Op"/><Atom name="O2" type="hap-Op"/><Atom name="O3" type="hap-Op"/><Atom name="O4" type="hap-Op"/>
+   <Bond atomName1="P" atomName2="O1"/><Bond atomName1="P" atomName2="O2"/><Bond atomName1="P" atomName2="O3"/><Bond atomName1="P" atomName2="O4"/></Residue>
+  <Residue name="HAO"><Atom name="O" type="hap-Oh"/><Atom name="H" type="hap-Ho"/><Bond atomName1="O" atomName2="H"/></Residue>
+ </Residues>
+ <HarmonicBondForce>
+  <Bond class1="hap-P" class2="hap-Op" length="0.1540" k="400000"/>
+  <Bond class1="hap-Oh" class2="hap-Ho" length="0.0950" k="462750"/>
+ </HarmonicBondForce>
+ <HarmonicAngleForce>
+  <Angle class1="hap-Op" class2="hap-P" class3="hap-Op" angle="1.9106" k="500"/>
+ </HarmonicAngleForce>
+ <NonbondedForce coulomb14scale="0.8333333333" lj14scale="0.5">
+  <Atom type="hap-Ca" charge="1.5" sigma="0.285" epsilon="0.5"/>
+  <Atom type="hap-P" charge="1.0" sigma="0.374" epsilon="0.8368"/>
+  <Atom type="hap-Op" charge="-0.8125" sigma="0.296" epsilon="0.8786"/>
+  <Atom type="hap-Oh" charge="-1.1" sigma="0.3066" epsilon="0.8803"/>
+  <Atom type="hap-Ho" charge="0.35" sigma="0.1" epsilon="0.0"/>
+ </NonbondedForce>
+</ForceField>
