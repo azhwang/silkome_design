@@ -1,0 +1,25 @@
+1. Mie verification
+   Rayleigh limit: analytic 1.8192e-08, Mie 1.8176e-08  (rel err 8.7e-04)
+   large sphere x=400: Q_sca = 2.047 (should approach 2)
+
+2. Mismatch tolerance at phi = 0.6 (matrix n = 1.5, f = 0.5, bimodal 3 / 0.5 um)
+   camphorquinone mu_a in resin = 0.31 /mm; paste mu_a = 0.112 /mm
+   |dn|    mu_s' (/mm)  depth of cure mm (Fc .10 / .05 / .20)  T(1 mm)
+   0.0000        0.00    11.9 /  15.5 /   8.3            0.80
+   0.0016        0.00    11.7 /  15.3 /   8.2            0.80
+   0.0027        0.01    11.4 /  14.8 /   8.0            0.79
+   0.0048        0.03    10.5 /  13.6 /   7.3            0.78
+   0.0085        0.10     8.6 /  11.2 /   6.0            0.74
+   0.0148        0.32     6.1 /   7.9 /   4.2            0.64
+   0.0260        0.99     3.8 /   4.9 /   2.7            0.45
+   0.0456        3.11     2.2 /   2.9 /   1.5            0.22
+   0.0800        9.93     1.3 /   1.6 /   0.9            0.06
+   largest |dn| still curing 4 mm: 0.0232 (Fc 0.10); range 0.0148-0.0326 over Fc 0.20-0.05
+
+3. Matrix index window the glass must hit (Monte Carlo over index ranges)
+   matrix n before cure: median 1.4881 (5-95 % 1.4793-1.4966)
+   matrix n after cure:  median 1.5011 (5-95 % 1.4930-1.5090)
+   index rise on cure at phi=0.6: 0.0128  -> glass matched midway stays within +/-0.0064 of both states
+   target glass index ~1.495; tolerance band +/-0.023 for 4 mm light cure
+
+   wrote figures/optics_tolerance.png
