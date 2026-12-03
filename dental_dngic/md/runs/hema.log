@@ -1,2 +1,7 @@
 {"name": "hema", "smiles": "CC(=C)C(=O)OCCO", "ca_sigma": 0.285, "k_umb": 2000.0, "windows": [2.0, 2.5, 3.0, 3.5, 4.0, 4.5, 5.0, 5.5, 6.0, 6.5, 7.0, 7.5, 8.0, 8.5, 9.0, 9.5, 10.0], "ns_per_window": 0.25, "n_atoms": 1867, "n_water": 440, "net_charge": -5.551115123125783e-16, "bulk_water_density": 0.9816024607160961}
   window 10.00 A: mean 10.08 +/- 0.38  (394 s)
+  window  9.50 A: mean  9.52 +/- 0.33  (753 s)
+  window  9.00 A: mean  9.10 +/- 0.31  (1093 s)
+  window  8.50 A: mean  8.52 +/- 0.40  (1429 s)
+=== resume 2026-12-03T23:51:41Z ===
+hema: no checkpoint; re-equilibrated at 8.00 A, 4 windows done
