@@ -55,8 +55,39 @@ intact.
 
 ## Results
 
-See `results_md.txt` and `../figures/md_adsorption_pmf.png` (filled in
-when the runs finish).
+`results_md.txt`, `../figures/md_adsorption_pmf.png`. Free energy relative to
+bulk water, kJ/mol (z = binding-group height above the top Ca/O plane):
+
+| Molecule | At contact (~3 A) | Deepest well | Adsorption constant (A) |
+| --- | --- | --- | --- |
+| methyl phosphate (10-MDP head) | +13 to +22 | -2.5 +/- 0.6 at 5.8 A | +1.5 |
+| isobutyrate (1 acrylate unit) | +5 | none above noise | -3.5 |
+| HEMA (no acid) | +57 at 3.6 A | none | -4.0 |
+| acrylate trimer (-3) | +79 at 3.6 A | -8.4 +/- 2.7 at 7.0 A | +13.8 |
+
+**The model fails its validation test.** Experiment (XPS, AFM, adhesion
+data) puts phosphate > carboxylate >> HEMA, with direct ionic Ca-O
+binding. Here no molecule displaces the first water layer, which sits
+0.5-2 A above the Ca plane at about twice bulk density. Contact is uphill
+for all four; the only clear well is the trimer's, outer-sphere (water in
+between), at 7 A. HEMA being weakest is the one point that agrees.
+
+Likely causes, most probable first:
+
+1. **Over-bound hydration layer.** Reduced charges (75 %) weaken
+   Ca-phosphate and Ca-carboxylate pairing relative to Ca-water, and the
+   Ca Lennard-Jones term was fitted only to the dry lattice, never to
+   hydration. The fix is to fit Ca-water and Ca-carboxylate/phosphate
+   pairs to known ion-pair or hydration free energies before re-running.
+2. **Short sampling.** 0.25 ns per window is too short to see a bound
+   water leave; the steep inner walls may be partly kinetic.
+3. **Rigid, ideal surface.** Real enamel/dentin has steps, vacancies and
+   carbonate, where acids bind first.
+
+**Consequence for the design:** these runs do not yet support (or refute)
+choosing 10-MDP over polyacid for the tooth bond; that choice still rests
+on published experiment. The full-10-MDP batch is on hold until the force
+field passes this check.
 
 ## Limits
 

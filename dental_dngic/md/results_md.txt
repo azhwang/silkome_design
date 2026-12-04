@@ -1,0 +1,17 @@
+Umbrella sampling: binding group on HAp (100)-type face, TIP3P water, 300 K
+17 windows 2-10 A, 0.25 ns each; z = height of binding group above the top Ca/O plane.
+Free energy relative to bulk (z >= 8.5 A), kJ/mol. Error = half the first/second-half difference.
+
+molecule           F at contact (~3 A)   deepest well            K_ads (A)
+methyl_phosphate   +13 to +22            -2.5 +/- 0.6 at 5.8 A    +1.5
+isobutyrate        +5                    none (<= noise)          -3.5
+hema               +57 at 3.6 A          none                     -4.0
+acrylate_trimer    +79 at 3.6 A          -8.4 +/- 2.7 at 7.0 A    +13.8
+
+Interfacial water: first water layer 0.5-2 A above the Ca plane, ~27 waters
+on the 18.8 x 20.6 A face (about 2x bulk density).
+
+Verdict: experimental ranking (phosphate > carboxylate >> HEMA, direct
+Ca-O binding) is NOT reproduced. No molecule displaces the first water
+layer; binding, where present, is outer-sphere and weak. Only HEMA being
+weakest agrees with experiment.

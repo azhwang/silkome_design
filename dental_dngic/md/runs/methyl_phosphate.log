@@ -5,3 +5,17 @@
   window  8.50 A: mean  8.50 +/- 0.37  (1416 s)
 === resume 2026-12-03T23:51:41Z ===
 methyl_phosphate: no checkpoint; re-equilibrated at 8.00 A, 4 windows done
+{"name": "methyl_phosphate", "smiles": "COP(=O)(O)[O-]", "ca_sigma": 0.285, "k_umb": 2000.0, "windows": [2.0, 2.5, 3.0, 3.5, 4.0, 4.5, 5.0, 5.5, 6.0, 6.5, 7.0, 7.5, 8.0, 8.5, 9.0, 9.5, 10.0], "ns_per_window": 0.25, "n_atoms": 1859, "n_water": 440, "net_charge": 0.0, "bulk_water_density": 1.0149292614194372}
+  window  8.00 A: mean  7.95 +/- 0.37  (496 s)
+  window  7.50 A: mean  7.43 +/- 0.30  (990 s)
+  window  7.00 A: mean  7.06 +/- 0.36  (1496 s)
+  window  6.50 A: mean  6.43 +/- 0.41  (1994 s)
+  window  6.00 A: mean  5.98 +/- 0.36  (2482 s)
+  window  5.50 A: mean  5.64 +/- 0.31  (2982 s)
+  window  5.00 A: mean  5.05 +/- 0.27  (3481 s)
+  window  4.50 A: mean  4.75 +/- 0.17  (3977 s)
+  window  4.00 A: mean  4.63 +/- 0.15  (4470 s)
+  window  3.50 A: mean  4.34 +/- 0.33  (4959 s)
+  window  3.00 A: mean  3.46 +/- 0.10  (5443 s)
+  window  2.50 A: mean  3.17 +/- 0.29  (5919 s)
+  window  2.00 A: mean  2.92 +/- 0.06  (6412 s)

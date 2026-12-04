@@ -5,3 +5,17 @@
   window  8.50 A: mean  8.43 +/- 0.39  (1418 s)
 === resume 2026-12-03T23:51:41Z ===
 isobutyrate: no checkpoint; re-equilibrated at 8.00 A, 4 windows done
+{"name": "isobutyrate", "smiles": "CC(C)C(=O)[O-]", "ca_sigma": 0.285, "k_umb": 2000.0, "windows": [2.0, 2.5, 3.0, 3.5, 4.0, 4.5, 5.0, 5.5, 6.0, 6.5, 7.0, 7.5, 8.0, 8.5, 9.0, 9.5, 10.0], "ns_per_window": 0.25, "n_atoms": 1862, "n_water": 440, "net_charge": -4.440892098500626e-16, "bulk_water_density": 1.0203128215330535}
+  window  8.00 A: mean  8.03 +/- 0.34  (499 s)
+  window  7.50 A: mean  7.51 +/- 0.35  (991 s)
+  window  7.00 A: mean  7.13 +/- 0.28  (1499 s)
+  window  6.50 A: mean  6.69 +/- 0.31  (2004 s)
+  window  6.00 A: mean  5.88 +/- 0.41  (2498 s)
+  window  5.50 A: mean  5.65 +/- 0.33  (2998 s)
+  window  5.00 A: mean  4.92 +/- 0.26  (3503 s)
+  window  4.50 A: mean  4.65 +/- 0.23  (4002 s)
+  window  4.00 A: mean  4.36 +/- 0.21  (4498 s)
+  window  3.50 A: mean  3.23 +/- 0.15  (4988 s)
+  window  3.00 A: mean  3.22 +/- 0.14  (5476 s)
+  window  2.50 A: mean  2.50 +/- 0.14  (5953 s)
+  window  2.00 A: mean  2.39 +/- 0.09  (6467 s)

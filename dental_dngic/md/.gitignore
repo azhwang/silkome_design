@@ -1,2 +1,3 @@
 runs/pack_*/
 __pycache__/
+runs/*_state.xml
