@@ -27,6 +27,36 @@ length), which matters for any model that doesn't account for length.
 
 ## Baseline check: do the traces predict?
 
+**Baselines: `silk_regressor.py`.** Ridge regressors on length,
+composition, dipeptide, `bio_tools` and (optionally) mean-pooled ESM-2
+features, evaluated out-of-fold with GroupKFold over 3-mer-similarity
+clusters. It reports Spearman ρ and **partial ρ given length**, which asks
+whether a predictor carries signal beyond chain length.
+`python3 silk_regressor.py` with no arguments runs a synthetic self-test.
+Real runs:
+
+```bash
+python3 silk_regressor.py --data-path d5ma00154d1_suppl.csv
+python3 silk_regressor.py --data-path d5ma00154d1_suppl.csv --features "" \
+    --esm-model esm2_t12_35M_UR50D --out silk_regressor_results_esm35M
+python3 silk_regressor.py --data-path d5ma00154d1_suppl.csv --features "" \
+    --esm-model esm2_t33_650M_UR50D --out silk_regressor_results_esm650M
+```
+
+ESM needs `torch` and `fair-esm`, plus network access to the weights. Two
+design notes:
+- Clustering is greedy (CD-HIT style), not single linkage. Spidroins share
+  repeat blocks, so single linkage chained every synthetic sequence into a
+  single cluster.
+- The "best" feature set is chosen by partial ρ, not by raw ρ. Raw ρ would
+  just pick whatever tracks length best.
+
+With few clusters, grouped CV has a mean-shift artifact. A held-out
+cluster's mean is missing from its training fold, which pushes predictions
+away from the truth. On the 10-cluster synthetic set this gives length-only
+a spurious −0.62 on strength. Check `n_clusters` in the output JSON before
+reading small effects.
+
 `python3 llm_vs_regressor_comparison.py` (no API calls) compares the
 n=500 ORPO traces against tool-free regressors (`silk_regressor.py`,
 out-of-fold, cluster-grouped CV) on the same 437 sequences, by Spearman ρ

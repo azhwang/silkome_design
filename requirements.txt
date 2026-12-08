@@ -3,3 +3,9 @@
 # decompression). If you find a specific version combination that works
 # reliably in your environment, pin it here and note why.
 openai
+# Benchmark baselines / comparison (silk_regressor.py, llm_vs_regressor_comparison.py)
+numpy
+pandas
+scipy
+scikit-learn
+# Optional, for ESM-2 baselines: torch, fair-esm

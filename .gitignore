@@ -11,6 +11,8 @@ venv/
 # Pilot batch / experiment outputs (can be large, regenerable)
 pilot_batch_results*.json
 orpo_pairs*.json
+silk_regressor_results*
+*_emb.npz
 *.jsonl.gen
 
 # Silkome datasets — large, externally sourced (SilkomeGPT repo, RSC paper

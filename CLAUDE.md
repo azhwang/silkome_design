@@ -52,6 +52,15 @@ Full roadmap (5 stages):
   traces, so the ORPO correctness label is not informative as defined.
   Labels derive from force-extension vectors (likely simulated), and
   toughness is ~entirely chain length. Details in README.md.
+- **Shortcut-controlled benchmark baselines (`silk_regressor.py`): code
+  written, synthetic self-test passes, NOT yet run on real data here.**
+  Cluster-grouped CV ridge baselines (length / composition / dipeptide /
+  bio_tools / ESM-2 embeddings) reporting Spearman plus partial Spearman
+  given length. Writes the `silk_regressor_results*` files that
+  `llm_vs_regressor_comparison.py` reads. This is the first piece of a
+  planned benchmark paper (LLM reasoning vs. embedding models vs. length
+  shortcut). The earlier numbers above came from a local, uncommitted
+  version of this script; reconcile if that version still exists.
 - **Stage 4 (staged GRPO reward): SCAFFOLDED, not runnable yet.**
   `staged_grpo_rewards.py`'s reward functions are tested on synthetic
   examples. `call_prm_judge()` is an unimplemented stub — needed for Stage
@@ -87,7 +96,7 @@ your shell before running anything.
 
 ```bash
 # Regression-check every module (each has a __main__ demo/test)
-for f in grounding_checker orpo_pair_construction staged_grpo_rewards bio_tools trace_generation; do
+for f in grounding_checker orpo_pair_construction staged_grpo_rewards bio_tools trace_generation silk_regressor; do
   python3 $f.py
 done
 
