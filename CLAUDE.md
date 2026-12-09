@@ -69,6 +69,18 @@ Full roadmap (5 stages):
   planned benchmark paper (LLM reasoning vs. embedding models vs. length
   shortcut). The earlier numbers above came from a local, uncommitted
   version of this script; reconcile if that version still exists.
+- **Silk plan step 2, tool-only model (`silk_tool_model.py`): WRITTEN,
+  synthetic self-test passes, not yet run on real data.** ~70 intensive
+  features from `bio_tools.py` (motif run lengths, terminal-vs-core
+  regions, repeat spectrum), scored with the same CV and partial-rho
+  protocol as `silk_regressor.py` (imports it; ridge and gradient-boosted
+  trees). Gate: paired-bootstrap CIs on partial-rho differences vs. length,
+  vs. composition and vs. the old 13-feature `biotools` set, plus a
+  per-feature ranking for choosing what step 3 shows the LLM.
+- **Known tool bug:** `bio_tools.py`'s `proline_rich_turn` regex
+  (`(?:[AP]{2}){3,}`) also matches pure poly-Ala runs, so every poly-Ala
+  block is reported as a proline-rich turn too. Unfixed; existing traces
+  were grounded against the buggy output.
 - **Stage 4 (staged GRPO reward): SCAFFOLDED, not runnable yet.**
   `staged_grpo_rewards.py`'s reward functions are tested on synthetic
   examples. `call_prm_judge()` is an unimplemented stub — needed for Stage
@@ -104,7 +116,7 @@ your shell before running anything.
 
 ```bash
 # Regression-check every module (each has a __main__ demo/test)
-for f in grounding_checker orpo_pair_construction staged_grpo_rewards bio_tools trace_generation silk_regressor; do
+for f in grounding_checker orpo_pair_construction staged_grpo_rewards bio_tools trace_generation silk_regressor silk_tool_model; do
   python3 $f.py
 done
 
