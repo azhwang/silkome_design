@@ -102,8 +102,38 @@ definition (mean abs error ≤ 0.1 over both properties) a constant
 dataset-mean guess is correct 93% of the time vs. 8% (tools given) and
 45% (tools withheld) for the LLM, so that label rewards hugging the mean
 rather than reasoning. Grounding (0.994) measures faithfulness to the
-tool outputs, not accuracy. The cause of the negative toughness
-correlation has not been investigated.
+tool outputs, not accuracy.
+
+**Why the LLM's correlations are negative.** Rerun on the same 437
+sequences with the committed baselines (`silk_regressor.py`), the table
+above reproduces, with ESM-2 35M/650M at +0.61 strength / +0.97 toughness.
+The LLM's predictions correlate *negatively* with chain length (ρ −0.33 to
+−0.38 with tools), while the labels rise steeply with it. By length
+quintile (tools given; normalized units):
+
+| length bin | LLM strength | true strength | LLM toughness | true toughness |
+|---|---|---|---|---|
+| 18–99 | 0.46 | 0.22 | 0.36 | 0.03 |
+| 99–112 | 0.53 | 0.28 | 0.38 | 0.05 |
+| 112–139 | 0.48 | 0.30 | 0.37 | 0.06 |
+| 139–156 | 0.39 | 0.31 | 0.29 | 0.09 |
+| 156–614 | 0.42 | 0.39 | 0.33 | 0.12 |
+
+The traces reason about strength and toughness as material properties
+judged from motif composition: beta-sheet crystallites for strength,
+glycine-rich amorphous regions for toughness. Length almost never enters
+as a cause. The labels, though, are per-chain quantities from
+force–extension curves, and they scale with chain length. So the LLM
+answers a different question from the one the labels measure. It is also
+badly miscalibrated: min–max normalization leaves true toughness mostly
+near 0, while the LLM predicts mid-scale.
+
+There is still some signal. Controlling for length, the LLM's strength
+predictions have partial ρ +0.16 [+0.08,+0.24] with tools and +0.12
+without, roughly what the `bio_tools` regressor reaches on the full set.
+For toughness the partial ρ stays negative (−0.18 / −0.23). Why the
+middle length bins are rated lower hasn't been traced to specific
+sequence features yet.
 
 `pilot_batch_driver.py`'s `_COLUMN_ALIASES` has been validated against
 `d5ma00154d1_suppl.csv`: the sequence column is `seq`, and ground truth

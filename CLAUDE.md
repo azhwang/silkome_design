@@ -51,7 +51,12 @@ Full roadmap (5 stages):
   is "correct" (error <= 0.1) 93% of the time vs. 8% for tool-grounded
   traces, so the ORPO correctness label is not informative as defined.
   Labels derive from force-extension vectors (likely simulated), and
-  toughness is ~entirely chain length. Details in README.md.
+  toughness is ~entirely chain length. Details in README.md. Cause of the
+  negative correlations (found later): LLM predictions are flat-to-falling
+  with chain length while the per-chain labels rise with it. The traces
+  reason about intensive material properties from motifs, and the
+  predictions are miscalibrated toward mid-scale. Beyond length, the LLM
+  keeps a small strength signal (partial rho +0.16).
 - **Shortcut-controlled benchmark baselines (`silk_regressor.py`): RUN on
   real data (1,726 unique sequences).** Beyond-length partial Spearman is
   modest for every model: about +0.2 to +0.3. ESM-2 650M is best (+0.31
