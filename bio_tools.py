@@ -79,9 +79,15 @@ _MOTIF_PATTERNS = {
     "poly_alanine": re.compile(r"A{5,}"),
     "GGX_repeat": re.compile(r"(?:GG[A-Z]){2,}"),
     "GPGXX_repeat": re.compile(r"(?:GPG[A-Z]{2}){2,}"),
-    "proline_rich_turn": re.compile(r"(?:[AP]{2}){3,}"),  # AP/PA-alternating runs
+    # A/P runs with >= 3 prolines and no "AA" inside (APAPAP, PPAPPA, PPP...).
+    # The earlier pattern (?:[AP]{2}){3,} also matched pure poly-Ala, so every
+    # poly-Ala block was reported as a proline-rich turn as well.
+    "proline_rich_turn": re.compile(r"(?:A?P){3,}A?"),
     "glycine_rich_spacer": re.compile(r"G[A-Z]{0,2}G[A-Z]{0,2}G"),
 }
+
+# Shortest span reported per motif (residues); matches below it are dropped.
+_MOTIF_MIN_LENGTH = {"proline_rich_turn": 6}
 
 
 def motif_detector(sequence: str) -> Dict[str, Any]:
@@ -89,7 +95,9 @@ def motif_detector(sequence: str) -> Dict[str, Any]:
     motifs = []
     spans: Dict[str, List[List[int]]] = {}
     for name, pattern in _MOTIF_PATTERNS.items():
-        found_spans = [[m.start(), m.end() - 1] for m in pattern.finditer(seq)]
+        min_len = _MOTIF_MIN_LENGTH.get(name, 1)
+        found_spans = [[m.start(), m.end() - 1] for m in pattern.finditer(seq)
+                       if m.end() - m.start() >= min_len]
         if found_spans:
             motifs.append(name)
             spans[name] = found_spans
@@ -344,6 +352,11 @@ def validate_tools() -> List[ValidationReport]:
         f"Chou-Fasman mean beta propensity: {beta['mean_beta_propensity']} "
         f"(threshold {beta['beta_threshold']}) flags beta-rich: {poly_a_flagged_by_propensity} — "
         f"{'as expected, these disagree; use motif regex as the more reliable signal for crystalline domains, not generic propensity' if poly_a_flagged_by_motif and not poly_a_flagged_by_propensity else 'unexpected agreement/disagreement, re-check'}",
+    ))
+    report.checks.append(ValidationCheck(
+        "proline_rich_turn NOT detected on a proline-free poly-Ala sequence",
+        "proline_rich_turn" not in motifs["motifs"],
+        f"motifs found: {motifs['motifs']}",
     ))
     reports.append(report)
 

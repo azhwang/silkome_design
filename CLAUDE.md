@@ -77,10 +77,14 @@ Full roadmap (5 stages):
   trees). Gate: paired-bootstrap CIs on partial-rho differences vs. length,
   vs. composition and vs. the old 13-feature `biotools` set, plus a
   per-feature ranking for choosing what step 3 shows the LLM.
-- **Known tool bug:** `bio_tools.py`'s `proline_rich_turn` regex
-  (`(?:[AP]{2}){3,}`) also matches pure poly-Ala runs, so every poly-Ala
-  block is reported as a proline-rich turn too. Unfixed; existing traces
-  were grounded against the buggy output.
+- **Fixed tool bug, stale data downstream:** `bio_tools.py`'s
+  `proline_rich_turn` regex used to be `(?:[AP]{2}){3,}`, which also
+  matched pure poly-Ala, so every poly-Ala block was reported as a
+  proline-rich turn too. Now `(?:A?P){3,}A?` (>= 3 P, no "AA", >= 6
+  residues), with a validation check. **All existing traces, pilot
+  grounding scores and ORPO pairs were generated with the buggy output**:
+  "proline-rich turn" claims on MaSp-like sequences were "grounded"
+  against poly-Ala spans. Re-check before reusing them.
 - **Stage 4 (staged GRPO reward): SCAFFOLDED, not runnable yet.**
   `staged_grpo_rewards.py`'s reward functions are tested on synthetic
   examples. `call_prm_judge()` is an unimplemented stub — needed for Stage
