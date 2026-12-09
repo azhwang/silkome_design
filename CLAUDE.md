@@ -69,6 +69,15 @@ Full roadmap (5 stages):
   planned benchmark paper (LLM reasoning vs. embedding models vs. length
   shortcut). The earlier numbers above came from a local, uncommitted
   version of this script; reconcile if that version still exists.
+- **Peptide track pilots (README "Peptide track"): RUN.**
+  `unfolding_force_benchmark.py`: on BSDB simulated unfolding force, ESM-2
+  35M gets partial rho +0.67 beyond length vs. +0.32 to +0.39 for
+  composition, stable under stricter clustering. Trained on simulation it
+  ranks 16 measured AFM forces at rho +0.63 (+0.37 without cohesins).
+  MechanoProDB, the larger measured set, is unreachable here (TLS).
+  `peptide_gprime_miner.py`: rule-based G' text mining yields ~6 correct
+  records from 99 papers; the 200-record gate needs a reader (LLM or
+  human) that resolves peptide code names and figure values.
 - **Stage 4 (staged GRPO reward): SCAFFOLDED, not runnable yet.**
   `staged_grpo_rewards.py`'s reward functions are tested on synthetic
   examples. `call_prm_judge()` is an unimplemented stub — needed for Stage
@@ -104,7 +113,7 @@ your shell before running anything.
 
 ```bash
 # Regression-check every module (each has a __main__ demo/test)
-for f in grounding_checker orpo_pair_construction staged_grpo_rewards bio_tools trace_generation silk_regressor; do
+for f in grounding_checker orpo_pair_construction staged_grpo_rewards bio_tools trace_generation silk_regressor unfolding_force_benchmark peptide_gprime_miner; do
   python3 $f.py
 done
 

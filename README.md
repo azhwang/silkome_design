@@ -219,6 +219,89 @@ regenerable, not source of truth).
   `StagedRewardScheduler(stage=1..4)` so components come online in order of
   signal reliability rather than all at once.
 
+## Peptide track: two feasibility pilots
+
+The peptide project needs sequence-to-mechanics labels, and no public
+table pairs self-assembling peptide sequences with measured G'. Two routes
+were piloted. Data in both cases is downloaded, not committed.
+
+### Option 3: simulated unfolding force (BSDB) to measured AFM force
+
+`unfolding_force_benchmark.py` runs the silk benchmark protocol on BSDB's
+simulated maximum unfolding force. The data is the PRESTO-protein-force
+release on Hugging Face: 10,998 unique sequences after dropping 541
+zero-force rows (Dmax ~21 A, which reads as failed pulls). Length tracks
+force (rho +0.61), so models are scored beyond length. Cluster-grouped
+5-fold CV:
+
+| Features | rho | Partial rho given length, 3-mer cosine 0.9 / 0.5 / 0.3 |
+|---|---|---|
+| length | +0.61 | -0.05 / -0.06 / -0.06 |
+| amino-acid composition | +0.66 | +0.33 / +0.33 / +0.32 |
+| dipeptides | +0.67 | +0.39 / +0.34 / +0.32 |
+| bio_tools | +0.65 | +0.27 / - / - |
+| ESM-2 35M + length | +0.81 | +0.69 / +0.67 / +0.67 |
+
+Unlike silk, ESM-2 roughly doubles the beyond-length signal over
+composition, and the gap holds under stricter clusters (7,891 to 5,802
+clusters). Two caveats. First, 3-mer clusters do not catch remote homologs
+that share a fold, so fold-level grouping (CATH) is the next control.
+Second, ESM-2 650M was not run: on CPU it embeds about 20 sequences a
+minute, roughly 9 hours for this set.
+
+The measured test set (`--measured`) uses 27 whole-domain AFM forces from
+Sikora et al. 2009 (PMC2759523, last table). 20 of the PDB entries are in
+BSDB, which collapses to 16 proteins. Models train on BSDB with the 16
+proteins' clusters removed:
+
+| Predictor | rho vs. measured (n=16) [95% CI] | Without the 3 cohesins (n=13) |
+|---|---|---|
+| BSDB simulation itself (ceiling) | +0.74 [+0.43, +0.89] | +0.58 |
+| length | -0.02 [-0.56, +0.55] | -0.47 |
+| composition | +0.15 [-0.44, +0.61] | - |
+| dipeptides | +0.02 [-0.50, +0.49] | - |
+| ESM-2 35M + length | +0.63 [+0.16, +0.88] | +0.37 |
+
+A model trained only on simulation ranks measured forces almost as well as
+the simulation itself. But n=16, pulling speeds differ (300-3000 nm/s),
+and much of the signal comes from ESM placing the cohesins at the top.
+MechanoProDB (85 measured proteins) would be the real test set. Its
+server fails TLS verification from this environment, and its paper's
+supplement carries no data table. Download it by hand to unblock.
+
+### Option 1: mining G' from open papers
+
+`peptide_gprime_miner.py` scans Europe PMC open-access full text for
+statements that put a G' value next to a peptide and a concentration.
+The query was "self-assembling peptide" or "peptide hydrogel", plus
+"storage modulus" and rheology: 399 hits, 276 with full text. Results
+on the first 99 papers that downloaded cleanly (Europe PMC returned
+500/503 for the rest during this run):
+
+- 54 of 99 papers state at least one G' value in text, with 433 mentions
+  in all.
+- Only 25 mentions have a peptide and a concentration in the same sentence
+  or table row, covering 9 distinct sequences.
+- A manual read of those 25 found about 6 correct records. The failures:
+  - Young's modulus reported as G'.
+  - The concentration belonged to a different sample, or was the minimum
+    gelation concentration rather than the measured one.
+  - The modulus belonged to a non-peptide gel (alginate, Nor-Tet).
+  - Buffers (HEPES, DIPEA) matched as peptides.
+  - Code names (MAX4, MAX5) matched as MAX1.
+- A random sample of the other mentions shows the real records are there,
+  but the peptides go by codes (P21, VD1, H4LMAX, QLK) whose sequences
+  live in the methods or SI, and most numbers are in figures, not text.
+
+**Verdict: the 200-record gate is not reachable by rule-based text
+mining.** It yields about 0.06 clean records per paper. A reader that
+resolves code names to sequences and reads figure values (an LLM pass,
+or a person) could plausibly get 2-4 records from each paper that reports
+G', which suggests about 100-200 papers to clear the gate. Reviews are the
+best seeds: PMC12940918, a beta-hairpin review, alone yielded MAX1/4/5
+values. The concentration-only check is not reported, because 19
+unaudited records would make it noise.
+
 ## Stage 2/3: real ORPO pairs
 
 `orpo_trace_pool.py` generates K tool-grounded + K tool-withheld

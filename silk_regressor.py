@@ -125,20 +125,29 @@ def kmer_clusters(seqs, k=3, threshold=0.9):
             counts[s[j:j + k]] = counts.get(s[j:j + k], 0) + 1
         for km, c in counts.items():
             rows.append(i); cols.append(vocab.setdefault(km, len(vocab))); vals.append(c)
-    X = np.zeros((len(seqs), max(len(vocab), 1)))
+    X = np.zeros((len(seqs), max(len(vocab), 1)), dtype=np.float32)
     X[rows, cols] = vals
     X /= np.linalg.norm(X, axis=1, keepdims=True) + 1e-12
+    # Neighbour lists in row blocks, so the greedy pass below never builds the
+    # full n x n similarity matrix (fine for ~20k sequences).
+    neigh = []
+    for b in range(0, len(seqs), 1000):
+        S = X[b:b + 1000] @ X.T
+        for row in S:
+            idx = np.nonzero(row >= threshold)[0]
+            neigh.append((idx, row[idx]))
     labels = np.full(len(seqs), -1)
-    reps = []
+    is_rep = np.zeros(len(seqs), dtype=bool)
+    n_reps = 0
     for i in sorted(range(len(seqs)), key=lambda i: -len(seqs[i])):
-        if reps:
-            sims = X[reps] @ X[i]
-            j = int(np.argmax(sims))
-            if sims[j] >= threshold:
-                labels[i] = labels[reps[j]]
-                continue
-        labels[i] = len(reps)
-        reps.append(i)
+        idx, sims = neigh[i]
+        m = is_rep[idx]
+        if m.any():
+            labels[i] = labels[idx[m][np.argmax(sims[m])]]
+            continue
+        labels[i] = n_reps
+        is_rep[i] = True
+        n_reps += 1
     return labels
 
 
@@ -263,7 +272,9 @@ def metrics(pred, y, length):
             "partial_ci95": bootstrap_ci(lambda i: partial_rho(pred[i], y[i], length[i]), n)}
 
 
-def run(df, feature_sets, out_stem, esm_model=None, embeddings=None, cluster_threshold=0.9, folds=5):
+def run(df, feature_sets, out_stem, esm_model=None, embeddings=None, cluster_threshold=0.9, folds=5,
+        targets=None):
+    targets = targets or TARGETS
     seqs = df.seq.tolist()
     length = np.array([len(s) for s in seqs], dtype=float)
     groups = kmer_clusters(seqs, threshold=cluster_threshold)
@@ -280,13 +291,13 @@ def run(df, feature_sets, out_stem, esm_model=None, embeddings=None, cluster_thr
         X["esm+len"] = np.column_stack([emb, np.log10(length)])
 
     oof = pd.DataFrame({"seq": seqs, "cluster": groups, "length": length})
-    for t in TARGETS:
+    for t in targets:
         oof[t] = df[t].to_numpy()
     results = {}
     print(f"\n{'features':<10}{'target':<17}{'rho [95% CI]':>22}{'partial|len [95% CI]':>26}")
     for name, Xf in X.items():
         results[name] = {}
-        for t in TARGETS:
+        for t in targets:
             y = df[t].to_numpy()
             p = oof_predict(Xf, y, groups, folds)
             oof[f"pred_{t}__{name}"] = p
@@ -297,7 +308,7 @@ def run(df, feature_sets, out_stem, esm_model=None, embeddings=None, cluster_thr
     # "Best" per target by rho beyond length (plain rho would always crown
     # whatever tracks length best, which is the shortcut we're controlling for).
     best = {}
-    for t in TARGETS:
+    for t in targets:
         best[t] = max(results, key=lambda k: results[k][t]["partial_rho_given_length"])
         oof[f"pred_{t}"] = oof[f"pred_{t}__{best[t]}"]
     oof.to_csv(f"{out_stem}_oof.csv", index=False)
