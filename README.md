@@ -57,6 +57,32 @@ away from the truth. On the 10-cluster synthetic set this gives length-only
 a spurious −0.62 on strength. Check `n_clusters` in the output JSON before
 reading small effects.
 
+**Real results** (`d5ma00154d1_suppl.csv`: 1,726 unique sequences, length
+10–614, 1,006 clusters at 3-mer cosine ≥ 0.9, 5-fold grouped CV). Spearman ρ
+with partial ρ given length in parentheses; toughness is log10. Brackets
+are 95% bootstrap CIs on the partial ρ.
+
+| features | strength ρ (beyond length) | toughness ρ (beyond length) |
+|---|---|---|
+| length only | +0.51 (−0.10) | +0.98 (−0.06) |
+| composition | +0.55 (+0.22 [+0.17,+0.28]) | +0.98 (+0.22 [+0.14,+0.29]) |
+| dipeptide | +0.51 (+0.25 [+0.19,+0.30]) | +0.96 (+0.23 [+0.16,+0.29]) |
+| bio_tools | +0.53 (+0.16 [+0.10,+0.22]) | +0.98 (+0.22 [+0.15,+0.29]) |
+| ESM-2 35M | +0.56 (+0.29 [+0.24,+0.34]) | +0.95 (+0.20 [+0.15,+0.26]) |
+| ESM-2 35M + length | +0.57 (+0.29 [+0.25,+0.35]) | +0.97 (+0.25 [+0.19,+0.31]) |
+| ESM-2 650M | +0.57 (+0.31 [+0.26,+0.36]) | +0.97 (+0.26 [+0.19,+0.31]) |
+| ESM-2 650M + length | +0.58 (+0.31 [+0.26,+0.36]) | +0.97 (+0.29 [+0.22,+0.35]) |
+
+Reading: length alone nearly saturates toughness and carries most of the
+rank signal for strength. Every model adds only a modest amount beyond
+length (partial ρ about +0.2 to +0.3). ESM-2 is best, but 650M barely beats
+35M, and its intervals overlap with dipeptide composition. Length-only's
+slightly negative partial ρ is the small-scale version of the grouped-CV
+mean-shift artifact described above. These numbers are on all 1,726
+sequences; the LLM comparison table above used a 437-sequence subset, so
+rerun `llm_vs_regressor_comparison.py` (it needs the n=500 ORPO output
+file, which isn't in this repo) before putting the two side by side.
+
 `python3 llm_vs_regressor_comparison.py` (no API calls) compares the
 n=500 ORPO traces against tool-free regressors (`silk_regressor.py`,
 out-of-fold, cluster-grouped CV) on the same 437 sequences, by Spearman ρ

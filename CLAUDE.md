@@ -52,8 +52,11 @@ Full roadmap (5 stages):
   traces, so the ORPO correctness label is not informative as defined.
   Labels derive from force-extension vectors (likely simulated), and
   toughness is ~entirely chain length. Details in README.md.
-- **Shortcut-controlled benchmark baselines (`silk_regressor.py`): code
-  written, synthetic self-test passes, NOT yet run on real data here.**
+- **Shortcut-controlled benchmark baselines (`silk_regressor.py`): RUN on
+  real data (1,726 unique sequences).** Beyond-length partial Spearman is
+  modest for every model: about +0.2 to +0.3. ESM-2 650M is best (+0.31
+  strength / +0.29 toughness with length), barely ahead of 35M and close to
+  dipeptide composition. Table in README.md.
   Cluster-grouped CV ridge baselines (length / composition / dipeptide /
   bio_tools / ESM-2 embeddings) reporting Spearman plus partial Spearman
   given length. Writes the `silk_regressor_results*` files that
