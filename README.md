@@ -386,6 +386,27 @@ Worth knowing about since they affected real behavior, not just style:
   correctly left ungrounded, not a checker bug. Net effect on the
   200-sample batch: mean grounding 0.99 → 0.994, fully-grounded fraction
   74% → 86%.
+- **`proline_rich_turn` matched pure poly-Ala, and the checker never saw
+  it.** `bio_tools.py`'s pattern `(?:[AP]{2}){3,}` accepted `AAAAAA`, so
+  every poly-Ala block was also reported as a proline-rich turn (20 of the
+  500 n=500 sequences; the fixed tool, `(?:A?P){3,}A?` with >= 6 residues,
+  reports a proline-rich turn on none of them). The grounding checker
+  missed the consequences because its motif vocabulary only matched
+  hyphen/space spellings ("proline-rich turn"), while the traces mostly
+  quote the tools' underscore field names (`proline_rich_turn`,
+  `poly_alanine`, `glycine_rich_spacer`, `beta_sheet`): about 1,400 such
+  mentions in 370 of the 1,000 grounded-prompt traces were never checked.
+  Each term now also matches its underscore form (deliberately not
+  hyphen<->space: those extra matches were mostly background knowledge or
+  negations, per the limitation below). Re-scoring all 2,000 stored traces
+  offline (old tools + old checker reproduced 1,988/2,000 stored scores):
+  the 44 `proline_rich_turn` claims now fail and all 1,357 other
+  newly-checked underscore claims ground. Grounded-prompt mean grounding
+  0.993 → 0.992, fully grounded 842 → 814 of 1,000; 95 traces in 77
+  prompts change; shortcut traces are unchanged. No trace crosses the 0.7
+  bucket threshold, so the 1,007 ORPO pairs are unaffected. Several traces
+  had noticed the problem themselves ("overlapping the reported
+  poly_alanine region").
 
 ## Claim roles: direct vs. contrastive mentions
 

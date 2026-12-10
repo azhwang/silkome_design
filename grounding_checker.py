@@ -150,9 +150,20 @@ _KNOWN_MOTIF_TERMS = [
     "proline-rich turn", "proline rich", "glycine-rich spacer",
     "glycine rich",
 ]
-_MOTIF_RE = re.compile(
-    "|".join(re.escape(term) for term in _KNOWN_MOTIF_TERMS), re.IGNORECASE
-)
+# Each term also matches its underscore form ("poly-alanine" ->
+# "poly_alanine", "glycine rich" -> "glycine_rich"): traces often quote the
+# tools' literal field names, and those were never extracted as claims, so
+# they were silently never checked (incl. 44 claims of a proline_rich_turn
+# that only existed because of the old poly-Ala-matching regex).
+# Deliberately NOT widened to hyphen<->space variants ("glycine-rich" vs
+# "glycine rich"): on the n=500 traces most of those extra matches were
+# background knowledge or negations the contrast cues miss, not claims
+# about tool output (README: generic-language limitation).
+def _term_pattern(term: str) -> str:
+    return re.escape(term).replace(r"\-", "[-_]").replace(r"\ ", "[ _]")
+
+
+_MOTIF_RE = re.compile("|".join(_term_pattern(t) for t in _KNOWN_MOTIF_TERMS), re.IGNORECASE)
 
 # Matches markdown-style enumerated-list markers ("1. ", "2. ") at the start
 # of a line. These get masked out (replaced with equal-length whitespace,
@@ -412,7 +423,8 @@ def _motif_grounded(claim: Claim, tool_output: Dict[str, Any]) -> Optional[str]:
     # "crystalline region" -> the detected motif name `poly_alanine`,
     # which appears as a string inside `motif_detector`'s `motifs` list,
     # not as a key) — checking keys alone misses the latter shape.
-    hints = _STRUCTURAL_TERM_KEY_HINTS.get(claim.value.lower())
+    claim_n = _normalize(claim.value)
+    hints = next((h for term, h in _STRUCTURAL_TERM_KEY_HINTS.items() if _normalize(term) == claim_n), None)
     if hints:
         flat_keys = [_normalize(k) for k in _flatten_keys(tool_output)]
         for hint in hints:

@@ -77,14 +77,15 @@ Full roadmap (5 stages):
   trees). Gate: paired-bootstrap CIs on partial-rho differences vs. length,
   vs. composition and vs. the old 13-feature `biotools` set, plus a
   per-feature ranking for choosing what step 3 shows the LLM.
-- **Fixed tool bug, stale data downstream:** `bio_tools.py`'s
-  `proline_rich_turn` regex used to be `(?:[AP]{2}){3,}`, which also
-  matched pure poly-Ala, so every poly-Ala block was reported as a
-  proline-rich turn too. Now `(?:A?P){3,}A?` (>= 3 P, no "AA", >= 6
-  residues), with a validation check. **All existing traces, pilot
-  grounding scores and ORPO pairs were generated with the buggy output**:
-  "proline-rich turn" claims on MaSp-like sequences were "grounded"
-  against poly-Ala spans. Re-check before reusing them.
+- **Fixed: `proline_rich_turn` matched poly-Ala; checker ignored
+  underscore motif names.** `bio_tools.py` now requires prolines
+  (`(?:A?P){3,}A?`, >= 6 residues); `grounding_checker.py` motif terms also
+  match their underscore forms (`poly_alanine`, `proline_rich_turn`, ...),
+  which ~1,400 mentions in the n=500 traces used and were never checked.
+  Offline re-score of all 2,000 stored traces: grounded-prompt mean
+  0.993 -> 0.992, fully grounded 842 -> 814; no trace crosses the 0.7
+  bucket threshold, so the existing ORPO pairs stand. Stored
+  `grounding_score` values in old JSON files are from the old code.
 - **Stage 4 (staged GRPO reward): SCAFFOLDED, not runnable yet.**
   `staged_grpo_rewards.py`'s reward functions are tested on synthetic
   examples. `call_prm_judge()` is an unimplemented stub — needed for Stage
