@@ -69,14 +69,21 @@ Full roadmap (5 stages):
   planned benchmark paper (LLM reasoning vs. embedding models vs. length
   shortcut). The earlier numbers above came from a local, uncommitted
   version of this script; reconcile if that version still exists.
-- **Silk plan step 2, tool-only model (`silk_tool_model.py`): WRITTEN,
-  synthetic self-test passes, not yet run on real data.** ~70 intensive
-  features from `bio_tools.py` (motif run lengths, terminal-vs-core
-  regions, repeat spectrum), scored with the same CV and partial-rho
-  protocol as `silk_regressor.py` (imports it; ridge and gradient-boosted
-  trees). Gate: paired-bootstrap CIs on partial-rho differences vs. length,
-  vs. composition and vs. the old 13-feature `biotools` set, plus a
-  per-feature ranking for choosing what step 3 shows the LLM.
+- **Silk plan step 2, tool-only model (`silk_tool_model.py`): RUN.**
+  Per-chain labels: GBM on 66 intensive tool features reaches partial rho
+  +0.29 strength / +0.23 toughness beyond length, about ESM-2 650M; beats
+  composition on strength only (+0.07 [+0.01,+0.13]).
+- **Fiber-level labels found (`d5ma00154d2_suppl.csv` `pre_*`): likely
+  measured per species, NOT model predictions** (449 distinct vectors; 7
+  identical sequences carry different values). They are uncorrelated with
+  chain length and with the per-chain labels (|rho| <= 0.11), and the n=500
+  LLM traces do not predict them (strength -0.09, toughness -0.19).
+  `--labels fiber` (species-grouped CV) + `fiber_label_eval.py` (within-fold
+  rho; pooled OOF rho is badly biased negative with species groups): best
+  is weak, toughness ~+0.1 for tool models, E +0.15 for GBM, strength and
+  strain ~0. ESM-2 not yet run on these labels. Tables in README.md.
+  **This is the "Arakawa label question": decide which labels the
+  benchmark and the ORPO correctness label use before going further.**
 - **Fixed: `proline_rich_turn` matched poly-Ala; checker ignored
   underscore motif names.** `bio_tools.py` now requires prolines
   (`(?:A?P){3,}A?`, >= 6 residues); `grounding_checker.py` motif terms also
@@ -121,7 +128,7 @@ your shell before running anything.
 
 ```bash
 # Regression-check every module (each has a __main__ demo/test)
-for f in grounding_checker orpo_pair_construction staged_grpo_rewards bio_tools trace_generation silk_regressor silk_tool_model; do
+for f in grounding_checker orpo_pair_construction staged_grpo_rewards bio_tools trace_generation silk_regressor silk_tool_model fiber_label_eval; do
   python3 $f.py
 done
 

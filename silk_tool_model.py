@@ -45,6 +45,8 @@ step 3 would put in front of the LLM.
 Usage:
   python3 silk_tool_model.py                              # synthetic self-test
   python3 silk_tool_model.py --data-path d5ma00154d1_suppl.csv
+  python3 silk_tool_model.py --data-path d5ma00154d2_suppl.csv --labels fiber \
+      --out silk_tool_model_results_fiber
 """
 
 import argparse
@@ -65,6 +67,34 @@ from silk_regressor import (TARGETS, f_biotools, f_comp, f_length, kmer_clusters
 MOTIFS = sorted(bio_tools._MOTIF_PATTERNS)
 TERMINAL_FRACTION = 0.15
 MIN_REGION = 20  # residues; shorter termini fall back to whole-sequence values
+
+
+# ---------------------------------------------------------------------------
+# Fiber-level labels (d5ma00154d2_suppl.csv)
+# ---------------------------------------------------------------------------
+
+FIBER_TARGETS = ["fiber_strength", "fiber_toughness", "fiber_E", "fiber_strain"]
+
+
+def load_fiber_dataset(path):
+    """One row per unique sequence with fiber-level labels from the second
+    supplementary file: its `pre_*` columns (strength GPa, toughness, Young's
+    modulus E GPa, strain %), which repeat identically across every protein of
+    a species (449 distinct vectors over 2,177 rows), i.e. one measured fiber
+    per species, not a per-chain simulation. `species` is that vector, used as
+    the CV group so no species sits on both sides of a split. The few
+    sequences listed under more than one species are dropped (ambiguous label,
+    and they would bridge folds)."""
+    df = pd.read_csv(path, usecols=["seq", "Pred_Prop", "pre_strength", "pre_toughness", "pre_E", "pre_strain"])
+    df["seq"] = df["seq"].astype(str).str.upper().map(bio_tools._clean)
+    df = df[df.seq.str.len() > 0]
+    multi = df.groupby("seq").Pred_Prop.nunique()
+    df = df[~df.seq.isin(multi[multi > 1].index)]
+    out = df.groupby("seq", as_index=False).agg(species=("Pred_Prop", "first"), fiber_strength=("pre_strength", "mean"),
+                                                fiber_toughness=("pre_toughness", "mean"), fiber_E=("pre_E", "mean"),
+                                                fiber_strain=("pre_strain", "mean"))
+    out["species"] = out.species.astype("category").cat.codes
+    return out
 
 
 # ---------------------------------------------------------------------------
@@ -176,12 +206,16 @@ def paired_delta_ci(p_a, p_b, y, length, reps=1000, seed=0):
     return {"delta": point, "ci95": [float(np.nanpercentile(d, 2.5)), float(np.nanpercentile(d, 97.5))]}
 
 
-def run(df, out_stem, cluster_threshold=0.9, folds=5, targets=TARGETS):
+def run(df, out_stem, cluster_threshold=0.9, folds=5, targets=TARGETS, groups=None):
+    """groups: CV groups (e.g. species for fiber labels); default is 3-mer
+    similarity clusters, as in silk_regressor.py."""
     seqs = df.seq.tolist()
     length = np.array([len(s) for s in seqs], dtype=float)
-    groups = kmer_clusters(seqs, threshold=cluster_threshold)
+    if groups is None:
+        groups = kmer_clusters(seqs, threshold=cluster_threshold)
+    groups = np.asarray(groups)
     n_clusters = len(set(groups))
-    print(f"{len(seqs)} unique sequences, {n_clusters} similarity clusters, {folds}-fold grouped CV")
+    print(f"{len(seqs)} unique sequences, {n_clusters} CV groups, {folds}-fold grouped CV")
     if n_clusters < folds:
         raise ValueError(f"only {n_clusters} clusters for {folds} folds; raise --cluster-threshold")
 
@@ -247,8 +281,15 @@ def main():
     ap.add_argument("--out", default="silk_tool_model_results")
     ap.add_argument("--cluster-threshold", type=float, default=0.9)
     ap.add_argument("--folds", type=int, default=5)
+    ap.add_argument("--labels", choices=["chain", "fiber"], default="chain",
+                    help="chain: per-chain strength/toughness (d5ma00154d1); "
+                         "fiber: per-species fiber properties, species-grouped CV (d5ma00154d2)")
     args = ap.parse_args()
 
+    if args.data_path and args.labels == "fiber":
+        df = load_fiber_dataset(args.data_path)
+        run(df, args.out, folds=args.folds, targets=FIBER_TARGETS, groups=df.species.to_numpy())
+        return
     if args.data_path:
         run(load_dataset(args.data_path), args.out, args.cluster_threshold, args.folds)
         return

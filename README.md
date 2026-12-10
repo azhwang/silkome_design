@@ -11,7 +11,9 @@ with mechanical labels — sequence, force_vector, strength, toughness, and
 normalized `strength_norm`/`toughness_norm` in `[0, 1]`),
 supplementary data from the RSC paper at
 https://pubs.rsc.org/ma/article/6/13/4267/896018. `d5ma00154d2_suppl.csv`
-is the same set with added model predictions. `ALL_SILK_SEQ.csv` (10,449
+is the same 2,177 rows plus `Pred_Prop` and `pre_*` columns, which look
+like **measured fiber-level properties per species**, not model
+predictions (see "Fiber-level labels" below; confirm in the paper's SI). `ALL_SILK_SEQ.csv` (10,449
 sequences, no mechanical properties) is the raw sequence pool from
 [SilkomeGPT](https://github.com/lamm-mit/SilkomeGPT). All three are
 gitignored (large, externally sourced — not ours to redistribute here);
@@ -218,6 +220,81 @@ regenerable, not source of truth).
   reasoning quality, group-level calibration), gated behind a
   `StagedRewardScheduler(stage=1..4)` so components come online in order of
   signal reliability rather than all at once.
+
+## Silk plan step 2: tool-only model (`silk_tool_model.py`), per-chain labels
+
+66 intensive tool features (motif run lengths, terminal-vs-core regions,
+repeat spectrum), same 3-mer-cluster grouped CV as `silk_regressor.py`.
+Partial rho given length, 95% CI:
+
+| model | strength | log10 toughness |
+|---|---|---|
+| length | -0.10 [-0.14,-0.06] | -0.06 [-0.11,+0.00] |
+| composition | +0.22 [+0.17,+0.28] | +0.22 [+0.14,+0.29] |
+| old biotools | +0.17 [+0.11,+0.22] | +0.23 [+0.16,+0.29] |
+| tools (no length) | +0.19 [+0.13,+0.24] | +0.04 [-0.01,+0.10] |
+| tools+len, ridge | +0.18 [+0.13,+0.24] | +0.20 [+0.12,+0.26] |
+| tools+len, GBM | +0.29 [+0.24,+0.34] | +0.23 [+0.15,+0.30] |
+
+Gate (paired bootstrap, GBM minus reference): strength +0.07 [+0.01,+0.13]
+over composition and +0.12 [+0.07,+0.18] over the old biotools set;
+toughness +0.01 [-0.08,+0.10] over both. So on these labels the tools are
+about as good as ESM-2 650M (+0.31 / +0.29) for strength and add nothing
+over composition for toughness; top single features are charge fractions,
+helix propensity and beta-span length. These are per-chain labels, though;
+see the next section for why that matters.
+
+## Fiber-level labels (`d5ma00154d2_suppl.csv`)
+
+**What the `pre_*` columns are.** Strength (mean 1.19, GPa scale),
+toughness (0.12), Young's modulus `E` (9.5) and strain (18.4, %), each with
+an SD column and a `*Norm` copy; `Pred_Prop` is the 8 normalized values as
+a vector. Evidence they are measured per species rather than predicted per
+sequence: 449 distinct vectors over 2,177 rows (about the number of species
+Arakawa et al. measured); one vector is shared by 293 different sequences;
+they carry replicate-style SDs; and **7 identical sequences carry different
+vectors**, which no deterministic sequence model produces. Treat the
+species reading as likely, not confirmed.
+
+**They are unrelated to the per-chain labels and to length.** Over rows,
+Spearman of each fiber property with chain length is -0.10 to +0.07, and
+with the per-chain `strength`/`toughness` labels -0.11 to +0.06. Everything
+benchmarked so far was scored against labels that do not track fiber
+mechanics.
+
+**The LLM traces do not predict them either.** n=500 traces vs. fiber
+labels (437 sequences, 150 species, species-cluster bootstrap CIs):
+
+| | strength | toughness |
+|---|---|---|
+| LLM, tool-grounded prompt | -0.09 [-0.24,+0.11] | -0.19 [-0.34,-0.02] |
+| LLM, shortcut prompt | -0.09 [-0.27,+0.14] | -0.19 [-0.35,-0.01] |
+| length | -0.00 [-0.22,+0.15] | -0.01 [-0.20,+0.14] |
+| per-chain label | -0.02 [-0.14,+0.11] | -0.00 [-0.19,+0.15] |
+
+**Sequence models barely predict them.** `silk_tool_model.py --labels
+fiber`: 1,719 sequences (7 multi-species ones dropped), 445 species,
+species-grouped 5-fold CV. Pooled out-of-fold rho is unusable here
+(length-only scored -0.35 on strength: holding out a whole species removes
+its label from the training mean, so pooled predictions anti-correlate), so
+`fiber_label_eval.py` scores rho inside each test fold, averaged, at
+sequence and species level. Species level, 95% CIs:
+
+| model | strength | toughness | E | strain |
+|---|---|---|---|---|
+| length | -0.02 [-0.11,+0.07] | -0.05 [-0.14,+0.05] | +0.05 [-0.04,+0.13] | -0.06 [-0.14,+0.02] |
+| composition | -0.00 [-0.10,+0.09] | +0.05 [-0.06,+0.15] | +0.09 [-0.02,+0.18] | +0.01 [-0.08,+0.10] |
+| old biotools | +0.02 [-0.09,+0.10] | +0.07 [-0.02,+0.15] | +0.06 [-0.04,+0.15] | +0.01 [-0.09,+0.10] |
+| tools (no length) | +0.07 [-0.01,+0.16] | +0.11 [+0.02,+0.21] | +0.02 [-0.09,+0.13] | +0.05 [-0.05,+0.14] |
+| tools+len, ridge | +0.07 [-0.01,+0.16] | +0.12 [+0.02,+0.20] | +0.04 [-0.05,+0.13] | +0.05 [-0.03,+0.17] |
+| tools+len, GBM | -0.01 [-0.11,+0.09] | +0.10 [+0.01,+0.20] | +0.15 [+0.06,+0.25] | +0.05 [-0.05,+0.14] |
+
+At most weak signal (toughness ~+0.1, E +0.15 for GBM), and with 24
+model-target cells a couple near +0.1 is about what chance gives. ESM-2 has
+not been run against these labels yet. Part of the difficulty is the
+setup: each sequence gets its species' single fiber value, but a fiber is
+made of several spidroins, so a per-species model that pools a species'
+sequences is the more natural formulation.
 
 ## Stage 2/3: real ORPO pairs
 
