@@ -265,9 +265,35 @@ proteins' clusters removed:
 A model trained only on simulation ranks measured forces almost as well as
 the simulation itself. But n=16, pulling speeds differ (300-3000 nm/s),
 and much of the signal comes from ESM placing the cohesins at the top.
-MechanoProDB (85 measured proteins) would be the real test set. Its
-server fails TLS verification from this environment, and its paper's
-supplement carries no data table. Download it by hand to unblock.
+
+#### MechanoProDB: an independent measured test set
+
+MechanoProDB (Mesbah et al. 2024) is the fuller measured set. Its live
+server fails TLS verification here, but the database is mirrored on GitLab
+(`fm4b_lab/mechanoprotein-db`, `MPDB_Proteins.csv`), which validates fine;
+sequences come from RCSB by PDB id. Keeping only wild-type entries measured
+by AFM or tweezers (dropping 14 SMD-simulation rows and 19 mutants) and
+slicing each chain to its pulled domain (`domain_coords`) leaves 28
+proteins, 20 with a reliably recovered domain sequence. BSDB-trained models
+(the 20 test clusters held out), scored by `unfolding_force_benchmark.py
+--mpdb-dir`:
+
+| Predictor | rho vs. measured [95% CI] | partial given length | n |
+|---|---|---|---|
+| domain length | -0.05 [-0.53, +0.41] | -0.04 | 20 |
+| BSDB simulation (matched by PDB) | +0.46 [-0.16, +0.88] | +0.54 | 16 |
+| composition | +0.21 [-0.28, +0.62] | +0.52 | 20 |
+| dipeptides | +0.25 [-0.17, +0.62] | +0.39 | 20 |
+| ESM-2 35M + length | +0.39 [-0.09, +0.76] | +0.49 | 20 |
+
+The key difference from whole-chain BSDB: on isolated domains, **length is
+flat (-0.05)**, so it is not a shortcut here and any positive rho is already
+beyond size. A BSDB-simulation-trained ESM model carries over to independent
+measured forces at rho +0.39 (partial +0.49 beyond length), with
+composition close behind. All CIs are wide and cross zero at n=20, and
+pulling speeds (40-1000+ nm/s) and loading rates are uncontrolled, so this
+is a positive but not yet conclusive external check. The data is downloaded,
+not committed.
 
 ### Option 1: mining G' from open papers
 

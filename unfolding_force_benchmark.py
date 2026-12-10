@@ -13,7 +13,9 @@ lamm-mit/PRESTO-protein-force, train/test parquet). Not redistributed here.
     python3 unfolding_force_benchmark.py --data-dir <dir with train.parquet>
     python3 unfolding_force_benchmark.py --data-dir <dir> --esm-model esm2_t12_35M_UR50D
     python3 unfolding_force_benchmark.py --data-dir <dir> --measured \
-        --embeddings unfolding_force_results_emb.npz   # score vs. measured AFM forces
+        --embeddings unfolding_force_results_emb.npz   # vs. Sikora 2009 AFM forces
+    python3 unfolding_force_benchmark.py --data-dir <dir> --embeddings <npz> \
+        --mpdb-dir <dir with MPDB_Proteins.csv and fasta/>   # vs. MechanoProDB
 
 Cleaning (reported, not hidden):
 - rows with Fmax_pN == 0 are dropped: their Dmax is ~21 A on almost all of
@@ -120,6 +122,132 @@ def measured_eval(data_dir, emb_cache, esm_model="esm2_t12_35M_UR50D", threshold
     print("wrote", out)
 
 
+def _mpdb_records(mpdb_dir):
+    """Parse MechanoProDB: wild-type, truly-measured entries, domain-sliced.
+
+    MPDB_Proteins.csv has pdb_id, unfolding_force (pN), technique, mutations,
+    domain_coords and protein_length but no sequence; fasta/<PDB>.fasta holds
+    RCSB chains. The pulled domain, not the whole chain, carries the force, so
+    each chain is sliced to domain_coords and the domain length is the size
+    baseline. Simulation entries and mutants are dropped; several pulling
+    conditions on one PDB are reduced to the median force.
+    """
+    import csv
+    import re
+    import statistics as st
+
+    def fasta(p):
+        out, cur = [], ""
+        for ln in open(os.path.join(mpdb_dir, "fasta", p + ".fasta")):
+            if ln.startswith(">"):
+                if cur:
+                    out.append(cur)
+                    cur = ""
+            else:
+                cur += ln.strip()
+        if cur:
+            out.append(cur)
+        return out
+
+    def strip_tag(s):  # His-tag + short linker left by expression constructs
+        m = re.match(r"(M?H{5,}\w{0,3}?)(?=[A-GI-Z])", s)
+        return s[m.end():] if m and m.end() < 30 else s
+
+    measured = {"AFM", "High Speed AFM", "Scanning Force Microscope (SFM)",
+                "Optical Tweezers", "Optizal Tweezers"}
+    num = lambda x: float(x) if re.match(r"^-?\d+\.?\d*$", x or "") else None
+    rows = list(csv.DictReader(open(os.path.join(mpdb_dir, "MPDB_Proteins.csv"))))
+    sub = [r for r in rows if r["technique"] in measured
+           and r["mutations"].strip() == "No" and num(r["unfolding_force"])]
+    first, forces = {}, {}
+    for r in sub:
+        p = r["pdb_id"].upper()
+        first.setdefault(p, r)
+        forces.setdefault(p, []).append(num(r["unfolding_force"]))
+    recs = []
+    for p, r in first.items():
+        chains = [strip_tag(c) for c in fasta(p)]
+        m = re.search(r"(\d+)\s*-\s*(\d+)", r["domain_coords"] or "")
+        seq, dl = None, None
+        if m:
+            a, b = int(m.group(1)), int(m.group(2))
+            dl = b - a + 1
+            for c in chains:
+                if b <= len(c):
+                    seq = c[a - 1:b]
+                    break
+        if seq is None:
+            seq = max(chains, key=len)
+        recs.append({"pdb": p, "seq": seq, "domlen": dl or len(seq),
+                     "F_exp": st.median(forces[p]),
+                     "reliable": dl is not None and abs(dl - len(seq)) <= 8})
+    return pd.DataFrame(recs)
+
+
+def mpdb_eval(data_dir, mpdb_dir, emb_cache, esm_model="esm2_t12_35M_UR50D",
+              threshold=0.5, out="unfolding_force_mpdb_eval.csv"):
+    """Score BSDB-trained models against MechanoProDB measured forces.
+
+    Independent external test set (not the Sikora table). Reports both the raw
+    BSDB simulation (matched by PDB id) and sequence models trained on BSDB
+    with the test domains' similarity clusters held out. Unlike whole-chain
+    BSDB, isolated-domain force here does not track length, so any positive
+    rho is already beyond the size shortcut.
+    """
+    from scipy.stats import spearmanr
+    from sklearn.linear_model import RidgeCV
+    from sklearn.preprocessing import StandardScaler
+
+    df = _mpdb_records(mpdb_dir)
+    clean = df[df.reliable].copy()
+    print(f"{len(df)} wild-type measured proteins; {len(clean)} with a reliable domain sequence")
+
+    raw = pd.concat([pd.read_parquet(os.path.join(data_dir, f))
+                     for f in ("train.parquet", "test.parquet")])
+    raw["pdb"] = raw.PDB_ID.str.lower()
+    clean["F_sim"] = clean.pdb.str.lower().map(raw.groupby("pdb").Fmax_pN.mean())
+    tr, _ = load_presto(data_dir)
+
+    z = np.load(emb_cache, allow_pickle=True)
+    E = dict(zip(z["seqs"], z["emb"]))
+    miss = [s for s in clean.seq if s not in E]
+    if miss:
+        E.update(zip(miss, sr.esm_embeddings(miss, esm_model, cache_path=emb_cache + ".mpdb.npz")))
+
+    allseq = tr.seq.tolist() + [s for s in clean.seq if s not in set(tr.seq)]
+    cl = dict(zip(allseq, sr.kmer_clusters(allseq, threshold=threshold)))
+    held = {cl[s] for s in clean.seq}
+    keep = tr[[cl[s] not in held for s in tr.seq]]
+    keep = keep[keep.seq.isin(E)]
+    print(f"training on {len(keep)}/{len(tr)} BSDB sequences outside the test's {len(held)} clusters")
+
+    def feats(name, seqs):
+        if name == "esm+len":
+            return np.array([np.r_[E[s], np.log10(len(s))] for s in seqs])
+        return np.array([sr.HANDCRAFTED[name](s) for s in seqs])
+
+    y = clean.F_exp.to_numpy(float)
+    L = clean.domlen.to_numpy(float)
+    preds = {"domain length": L}
+    inb = clean.F_sim.notna()
+    if inb.any():
+        preds["BSDB simulation"] = clean.F_sim.to_numpy(float)
+    for name in ["comp", "dipep", "esm+len"]:
+        sc = StandardScaler().fit(feats(name, keep.seq))
+        mdl = RidgeCV(alphas=sr.ALPHAS).fit(sc.transform(feats(name, keep.seq)), keep[TARGET].to_numpy())
+        preds[name] = mdl.predict(sc.transform(feats(name, clean.seq)))
+    print(f"\n{'predictor':<18}{'rho vs measured [95% CI]':>28}{'partial|len':>13}  n")
+    for k, p in preds.items():
+        p = np.asarray(p, float)
+        ok = ~np.isnan(p)
+        yy, pp, LL = y[ok], p[ok], L[ok]
+        lo, hi = sr.bootstrap_ci(lambda i: spearmanr(pp[i], yy[i])[0], len(yy))
+        print(f"{k:<18}{spearmanr(pp, yy)[0]:>+10.2f} [{lo:+.2f},{hi:+.2f}]"
+              f"{sr.partial_rho(pp, yy, LL):>+15.2f}  {ok.sum()}")
+    clean.assign(**{f"pred_{k}": np.asarray(v, float) for k, v in preds.items()}).to_csv(out, index=False)
+    print("wrote", out)
+
+
 def synthetic(n=400, seed=0):
     """Force grows with length plus a beta-rich signal independent of length."""
     rng = np.random.default_rng(seed)
@@ -147,11 +275,16 @@ def main():
     ap.add_argument("--cluster-threshold", type=float, default=0.9,
                     help="3-mer cosine for CV clusters; lower = stricter homology control")
     ap.add_argument("--measured", action="store_true",
-                    help="score BSDB-trained models against measured AFM forces (needs --embeddings)")
+                    help="score BSDB-trained models against Sikora 2009 AFM forces (needs --embeddings)")
+    ap.add_argument("--mpdb-dir",
+                    help="MechanoProDB dir (MPDB_Proteins.csv + fasta/); scores vs. it (needs --embeddings)")
     ap.add_argument("--max-len", type=int, default=0,
                     help="optional length cap (0 = none)")
     args = ap.parse_args()
 
+    if args.mpdb_dir:
+        mpdb_eval(args.data_dir, args.mpdb_dir, args.embeddings)
+        return
     if args.measured:
         measured_eval(args.data_dir, args.embeddings)
         return

@@ -73,8 +73,12 @@ Full roadmap (5 stages):
   `unfolding_force_benchmark.py`: on BSDB simulated unfolding force, ESM-2
   35M gets partial rho +0.67 beyond length vs. +0.32 to +0.39 for
   composition, stable under stricter clustering. Trained on simulation it
-  ranks 16 measured AFM forces at rho +0.63 (+0.37 without cohesins).
-  MechanoProDB, the larger measured set, is unreachable here (TLS).
+  ranks 16 Sikora-2009 measured AFM forces at rho +0.63 (+0.37 without
+  cohesins), and 20 MechanoProDB measured domain forces at rho +0.39
+  (partial +0.49 beyond length; `--mpdb-dir`). On isolated domains length is
+  flat (-0.05), so that signal is already beyond size, but n is small and
+  CIs cross zero. MechanoProDB came from its GitLab mirror (fm4b_lab/
+  mechanoprotein-db); the live server fails TLS here.
   `peptide_gprime_miner.py`: rule-based G' text mining yields ~6 correct
   records from 99 papers; the 200-record gate needs a reader (LLM or
   human) that resolves peptide code names and figure values.
