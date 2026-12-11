@@ -192,46 +192,62 @@ def f_biotools(s):
 HANDCRAFTED = {"length": f_length, "comp": f_comp, "dipep": f_dipep, "biotools": f_biotools}
 
 
-def esm_embeddings(seqs, model_name, cache_path=None):
+def esm_embeddings(seqs, model_name, cache_path=None, device=None, max_tokens=8000):
     """Mean-pooled final-layer ESM-2 embeddings; sequences longer than the
-    positional limit are split into windows and pooled length-weighted."""
-    if cache_path:
+    positional limit are split into windows and pooled length-weighted.
+
+    Uses a GPU when one is available (or `device`), batches windows up to
+    `max_tokens` residues per forward pass, and caches incrementally: only
+    sequences missing from `cache_path` are embedded, so an interrupted
+    cluster job resumes where it stopped.
+    """
+    cached = {}
+    if cache_path and os.path.exists(cache_path):
+        z = np.load(cache_path, allow_pickle=True)
+        cached = dict(zip(z["seqs"], z["emb"]))
+    todo = [s for s in dict.fromkeys(seqs) if s not in cached]
+    if todo:
         try:
-            z = np.load(cache_path, allow_pickle=True)
-            cached = dict(zip(z["seqs"], z["emb"]))
-            if all(s in cached for s in seqs):
-                return np.stack([cached[s] for s in seqs])
-        except FileNotFoundError:
-            pass
-    try:
-        import torch
-        import esm
-    except ImportError as e:
-        raise EsmNotConfiguredError("ESM baselines need `pip install torch fair-esm`") from e
-    try:
-        model, alphabet = getattr(esm.pretrained, model_name)()
-    except Exception as e:  # weights download blocked / wrong name
-        raise EsmNotConfiguredError(f"could not load ESM model {model_name!r}: {e}") from e
-    model.eval()
-    layer = model.num_layers
-    conv = alphabet.get_batch_converter()
-    out = []
-    with torch.no_grad():
-        for n, s in enumerate(seqs):
-            pooled, total = 0, 0
-            for st in range(0, len(s), ESM_WINDOW):
-                chunk = s[st:st + ESM_WINDOW]
-                _, _, toks = conv([("x", chunk)])
-                rep = model(toks, repr_layers=[layer])["representations"][layer][0, 1:len(chunk) + 1]
-                pooled = pooled + rep.sum(0).numpy()
-                total += len(chunk)
-            out.append(pooled / total)
-            if (n + 1) % 100 == 0:
-                print(f"  embedded {n + 1}/{len(seqs)}", file=sys.stderr)
-    emb = np.stack(out)
-    if cache_path:
-        np.savez(cache_path, seqs=np.array(seqs, dtype=object), emb=emb)
-    return emb
+            import torch
+            import esm
+        except ImportError as e:
+            raise EsmNotConfiguredError("ESM baselines need `pip install torch fair-esm`") from e
+        try:
+            model, alphabet = getattr(esm.pretrained, model_name)()
+        except Exception as e:  # weights download blocked / wrong name
+            raise EsmNotConfiguredError(f"could not load ESM model {model_name!r}: {e}") from e
+        device = device or ("cuda" if torch.cuda.is_available() else "cpu")
+        model = model.eval().to(device)
+        if device != "cpu":
+            model = model.half()
+        layer = model.num_layers
+        conv = alphabet.get_batch_converter()
+        # every window of every sequence, longest first so batches pack tightly
+        wins = [(i, s[st:st + ESM_WINDOW]) for i, s in enumerate(todo)
+                for st in range(0, len(s), ESM_WINDOW)]
+        wins.sort(key=lambda w: -len(w[1]))
+        sums = [0] * len(todo)
+        done, k = 0, 0
+        with torch.no_grad():
+            while k < len(wins):
+                batch = [wins[k]]
+                k += 1
+                while k < len(wins) and (len(batch) + 1) * len(batch[0][1]) <= max_tokens:
+                    batch.append(wins[k])
+                    k += 1
+                _, _, toks = conv([(str(j), w) for j, (_, w) in enumerate(batch)])
+                reps = model(toks.to(device), repr_layers=[layer])["representations"][layer]
+                for j, (i, w) in enumerate(batch):
+                    sums[i] = sums[i] + reps[j, 1:len(w) + 1].float().sum(0).cpu().numpy()
+                done += len(batch)
+                if done // 500 != (done - len(batch)) // 500:
+                    print(f"  {model_name}: {done}/{len(wins)} windows", file=sys.stderr)
+        for s, tot in zip(todo, sums):
+            cached[s] = tot / len(s)
+        if cache_path:
+            keys = list(cached)
+            np.savez(cache_path, seqs=np.array(keys, dtype=object), emb=np.stack([cached[q] for q in keys]))
+    return np.stack([cached[s] for s in seqs])
 
 
 # ---------------------------------------------------------------------------

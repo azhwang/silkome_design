@@ -79,6 +79,12 @@ Full roadmap (5 stages):
   flat (-0.05), so that signal is already beyond size, but n is small and
   CIs cross zero. MechanoProDB came from its GitLab mirror (fm4b_lab/
   mechanoprotein-db); the live server fails TLS here.
+  `measured_force_benchmark.py` (+ `cluster/run_measured_force.sbatch`)
+  pools both measured sources into one deduplicated set (n counts
+  proteins, not PDB entries) and scores ESM-2 35M-3B on a GPU. Sandbox
+  preview (35M, no mmCIF, n=26): rho +0.50 [+0.09, +0.80], partial +0.55;
+  robust to pulling speed and to leaving any one protein out. **Awaiting
+  the cluster run** (user runs it: mmCIF domain recovery + 150M/650M/3B).
   `peptide_gprime_miner.py`: rule-based G' text mining yields ~6 correct
   records from 99 papers; the 200-record gate needs a reader (LLM or
   human) that resolves peptide code names and figure values.

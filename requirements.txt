@@ -8,4 +8,6 @@ numpy
 pandas
 scipy
 scikit-learn
+# Parquet reading for the BSDB/PRESTO unfolding-force data
+pyarrow
 # Optional, for ESM-2 baselines: torch, fair-esm

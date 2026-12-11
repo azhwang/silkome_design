@@ -32,3 +32,7 @@ unfolding_force_results*
 unfolding_force_measured_eval.csv
 peptide_gprime_records*
 unfolding_force_mpdb_eval.csv
+data_measured_force/
+measured_force_results/
+logs/
+.torch/

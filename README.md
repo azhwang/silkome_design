@@ -295,6 +295,83 @@ pulling speeds (40-1000+ nm/s) and loading rates are uncontrolled, so this
 is a positive but not yet conclusive external check. The data is downloaded,
 not committed.
 
+#### Larger-n version (cluster): `measured_force_benchmark.py`
+
+This pools both measured sources into one benchmark:
+
+- **Records stay per source.** Each (source, PDB) record keeps its own
+  sequence: the MechanoProDB pulled domain, or the Sikora whole chain.
+  Records are never merged by PDB id, because the two sources can
+  describe different domains of one structure (1FNF: FNIII-13 vs.
+  FNIII-10).
+- **n counts proteins, not PDB entries.** Records become one protein when
+  their sequences are near-identical (3-mer cosine >= 0.9), or when
+  Sikora lists them under one protein name. Sikora repeats a single
+  measurement across every PDB entry of a protein.
+- **Domains are sliced by author numbering.** MechanoProDB domains whose
+  coordinates use native numbering are recovered from the RCSB mmCIF
+  `_pdbx_poly_seq_scheme`. That host is blocked in this sandbox, so
+  slicing falls back to local numbering here.
+- **Every exclusion is recorded.** Each dropped record gets a reason in
+  `measured_set.csv`:
+  - zero-force entries: "no detectable peak", a censored value;
+  - one MechanoProDB annotation error: 1U4Q is labelled ubiquitin but is
+    alpha-spectrin;
+  - multi-domain constructs: records over 1.5x their protein group's
+    median length.
+
+Each predictor is scored by:
+
+- Spearman with a bootstrap CI;
+- partial rho given domain length;
+- partial rho given length plus log10 pulling speed (force rises with
+  loading rate);
+- the leave-one-protein-out range of rho.
+
+All of this is done at two homology hold-out thresholds, for every
+baseline and for ESM-2 35M / 150M / 650M / 3B.
+
+Run on the cluster from the repository root:
+
+```bash
+# login node (needs internet): data + ESM weights; both skip what is already on disk
+python3 measured_force_benchmark.py fetch --data-dir data_measured_force
+TORCH_HOME=$PWD/.torch python3 -c "import esm; [getattr(esm.pretrained, m)() for m in ['esm2_t12_35M_UR50D','esm2_t30_150M_UR50D','esm2_t33_650M_UR50D','esm2_t36_3B_UR50D']]"
+```
+
+```bash
+# then the GPU job (edit the environment lines at the top of the script first)
+sbatch --export=ALL,FETCH=0 cluster/run_measured_force.sbatch
+```
+
+Results land in `measured_force_results/`:
+
+- `measured_force_table.md`: the table to paste;
+- `measured_force_results.json`: the full metrics;
+- `measured_force_per_protein.csv`: every prediction.
+
+`silk_regressor.esm_embeddings` now uses the GPU when one is present,
+batches windows, and caches incrementally, so an interrupted job resumes.
+On CPU, batched output matches the old one-at-a-time embeddings to 6e-7.
+
+**Preview from the sandbox (CPU, ESM-2 35M only, no mmCIF: 26 proteins):**
+
+| Predictor (clusters 0.5) | n | rho [95% CI] | partial given length | + log speed | leave-one-out range |
+|---|---|---|---|---|---|
+| domain length | 26 | +0.05 [-0.35, +0.42] | +0.11 | +0.00 | -0.06 to +0.12 |
+| BSDB simulation (by PDB) | 21 | +0.42 [-0.11, +0.81] | +0.46 | +0.45 | +0.33 to +0.62 |
+| composition | 26 | +0.24 [-0.18, +0.57] | +0.33 | +0.17 | +0.17 to +0.33 |
+| dipeptides | 26 | +0.17 [-0.21, +0.52] | +0.17 | +0.03 | +0.08 to +0.26 |
+| bio_tools | 26 | +0.21 [-0.18, +0.54] | +0.38 | +0.30 | +0.14 to +0.30 |
+| ESM-2 35M + length | 26 | **+0.50 [+0.09, +0.80]** | +0.55 | +0.53 | +0.45 to +0.62 |
+
+At n=26, ESM-2's interval excludes zero for the first time. Controlling
+for pulling speed barely moves it, and no single protein carries it: the
+leave-one-out range stays at or above +0.45. Composition has fallen behind
+(+0.24, CI crosses zero). Stricter clusters (0.3) give +0.45 [+0.04,
++0.75]. The cluster run adds the mmCIF-recovered domains and the larger
+ESM-2 models.
+
 ### Option 1: mining G' from open papers
 
 `peptide_gprime_miner.py` scans Europe PMC open-access full text for
