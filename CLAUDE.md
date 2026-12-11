@@ -82,8 +82,15 @@ Full roadmap (5 stages):
   rho; pooled OOF rho is badly biased negative with species groups): best
   is weak, toughness ~+0.1 for tool models, E +0.15 for GBM, strength and
   strain ~0. ESM-2 not yet run on these labels. Tables in README.md.
-  **This is the "Arakawa label question": decide which labels the
-  benchmark and the ORPO correctness label use before going further.**
+  **Decision (user): the benchmark uses the fiber labels, with a
+  per-species model.**
+- **Per-species model (`species_model.py`): RUN.** 449 species (349 with
+  one sequence). Within-fold rho, family-wise permutation null (95th pct
+  +0.17): only composition -> E survives (+0.18, p = 0.02), carried by Asp
+  and Leu (terminal-domain residues, not poly-Ala/Gly). Tools on strength
+  +0.16 just under the null; toughness and strain nothing; ESM-2 35M adds
+  nothing. n_seqs is a shortcut (+0.14 on strength). Relatedness between
+  species is uncontrolled (no species names in the file).
 - **Fixed: `proline_rich_turn` matched poly-Ala; checker ignored
   underscore motif names.** `bio_tools.py` now requires prolines
   (`(?:A?P){3,}A?`, >= 6 residues); `grounding_checker.py` motif terms also
@@ -101,13 +108,16 @@ Full roadmap (5 stages):
 - **No training has been run.** No SFT, ORPO, or GRPO training has been
   executed. Everything above is data/reward pipeline scaffolding.
 
-**Immediate next step:** before scaling `orpo_trace_pool.py` further, make
-the traces predictive and fix the correctness label (see the baseline check
-above) — otherwise ORPO would reinforce faithful-but-uninformative
-reasoning. Then: wire and validate `call_prm_judge()` (currently an unimplemented stub) in
-`staged_grpo_rewards.py` against held-out human/independent-model labels,
-then run the first real training pass (no SFT/ORPO/GRPO training has been
-executed yet — everything above is a validated but untrained pipeline).
+**Immediate next step:** sequence -> fiber-property signal is weak at
+best (one surviving cell, rho +0.18), so before any LLM work: (1) get
+species names for the label vectors (Arakawa et al.'s species-level
+property table) to enable genus-grouped CV and rule out relatedness
+leakage; (2) re-define the ORPO correctness label on fiber properties (the
+current one uses per-chain labels, which do not track fiber mechanics);
+(3) decide with Markus whether a benchmark whose best model reaches rho
+~0.2 is the paper, i.e. "sequence-only models, LLM reasoning included,
+barely predict measured fiber mechanics". The PRM judge and training
+passes come after that.
 
 ## Setup
 

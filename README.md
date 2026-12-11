@@ -296,6 +296,51 @@ setup: each sequence gets its species' single fiber value, but a fiber is
 made of several spidroins, so a per-species model that pools a species'
 sequences is the more natural formulation.
 
+## Per-species model (`species_model.py`)
+
+The fiber labels are one measurement per species, so the unit is the
+species: pool all of its sequences (length-weighted composition, mean and
+max of the 66 intensive tool features, length-weighted mean ESM-2
+embedding) and predict its strength, toughness, E and strain. 449 species,
+but **349 have a single sequence**, so pooling only changes anything for
+100 of them. Shortcut to control: species with more sequences have
+slightly stronger, stiffer fibers (better-studied species), so every model
+also gets log n_seqs and length, and results are reported beyond n_seqs.
+
+Scoring: 5-fold CV over species x 5 repeats, Spearman **inside each test
+fold** (pooled out-of-fold rho is biased negative even with one row per
+species: on the synthetic self-test the noise targets averaged -0.11
+pooled vs. -0.02 within-fold), species-bootstrap CIs, and a **family-wise
+permutation test**: every cell is compared with the maximum rho over all
+models and targets on label-permuted data (50 permutations; null median
++0.10, 95th percentile +0.17).
+
+| model | strength | toughness | E | strain |
+|---|---|---|---|---|
+| n_seqs | +0.14 [+0.03,+0.22] | +0.09 [-0.02,+0.18] | +0.12 [+0.03,+0.20] | +0.06 [-0.02,+0.16] |
+| n_seqs + length | +0.03 [-0.04,+0.10] | +0.02 [-0.06,+0.08] | +0.09 [+0.00,+0.17] | -0.02 [-0.07,+0.06] |
+| composition | +0.07 [-0.02,+0.15] | +0.01 [-0.08,+0.10] | **+0.18 [+0.09,+0.26]** | +0.03 [-0.06,+0.12] |
+| tools, mean | +0.14 [+0.06,+0.22] | +0.03 [-0.05,+0.12] | +0.12 [+0.03,+0.20] | +0.04 [-0.06,+0.12] |
+| tools, mean+max | +0.16 [+0.08,+0.25] | +0.06 [-0.02,+0.15] | +0.15 [+0.07,+0.23] | +0.05 [-0.05,+0.14] |
+| tools, GBM | +0.02 [-0.06,+0.09] | +0.08 [-0.00,+0.16] | +0.13 [+0.04,+0.19] | +0.04 [-0.04,+0.11] |
+| ESM-2 35M, mean | +0.03 [-0.05,+0.10] | +0.00 [-0.09,+0.10] | +0.13 [+0.03,+0.20] | +0.04 [-0.05,+0.13] |
+
+(within-fold rho [95% CI]; all models except n_seqs include n_seqs and
+length features.) **Only composition -> E survives the family-wise test**
+(p = 0.02; +0.16 beyond n_seqs). Tool features on strength (+0.16, +0.11
+beyond n_seqs) sit just under the null's 95th percentile. Toughness and
+strain: nothing. ESM-2 35M adds nothing over composition.
+
+The E signal is not the textbook silk biology: the residues carrying it
+are Asp (+0.17) and Leu (+0.13), typical of the non-repetitive terminal
+domains, not poly-Ala or Gly motifs. Two explanations the data cannot yet
+separate: (a) which parts of the spidroins a species' sequence set covers
+(terminal fragments vs. repeat regions), and (b) relatedness: related
+species share composition and fiber properties, and with no species or
+genus names in the file the CV cannot keep relatives out of training.
+Matching the label vectors to Arakawa et al.'s species table would give
+names, and with them genus-grouped CV.
+
 ## Stage 2/3: real ORPO pairs
 
 `orpo_trace_pool.py` generates K tool-grounded + K tool-withheld
