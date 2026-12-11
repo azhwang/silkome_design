@@ -88,8 +88,8 @@ Full roadmap (5 stages):
   one sequence). Within-fold rho, family-wise permutation null (95th pct
   +0.17): only composition -> E survives (+0.18, p = 0.02), carried by Asp
   and Leu (terminal-domain residues, not poly-Ala/Gly). Tools on strength
-  +0.16 just under the null; toughness and strain nothing; ESM-2 35M adds
-  nothing. n_seqs is a shortcut (+0.14 on strength). Relatedness between
+  +0.16 just under the null; toughness and strain nothing; ESM-2 35M and
+  650M add nothing (650M: strength +0.09, E +0.13). n_seqs is a shortcut (+0.14 on strength). Relatedness between
   species is uncontrolled (no species names in the file).
 - **Fixed: `proline_rich_turn` matched poly-Ala; checker ignored
   underscore motif names.** `bio_tools.py` now requires prolines

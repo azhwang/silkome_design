@@ -324,12 +324,13 @@ models and targets on label-permuted data (50 permutations; null median
 | tools, mean+max | +0.16 [+0.08,+0.25] | +0.06 [-0.02,+0.15] | +0.15 [+0.07,+0.23] | +0.05 [-0.05,+0.14] |
 | tools, GBM | +0.02 [-0.06,+0.09] | +0.08 [-0.00,+0.16] | +0.13 [+0.04,+0.19] | +0.04 [-0.04,+0.11] |
 | ESM-2 35M, mean | +0.03 [-0.05,+0.10] | +0.00 [-0.09,+0.10] | +0.13 [+0.03,+0.20] | +0.04 [-0.05,+0.13] |
+| ESM-2 650M, mean | +0.09 [+0.01,+0.16] | +0.03 [-0.06,+0.13] | +0.13 [+0.04,+0.20] | +0.06 [-0.03,+0.14] |
 
 (within-fold rho [95% CI]; all models except n_seqs include n_seqs and
 length features.) **Only composition -> E survives the family-wise test**
 (p = 0.02; +0.16 beyond n_seqs). Tool features on strength (+0.16, +0.11
 beyond n_seqs) sit just under the null's 95th percentile. Toughness and
-strain: nothing. ESM-2 35M adds nothing over composition.
+strain: nothing. ESM-2 (35M and 650M) adds nothing over composition.
 
 The E signal is not the textbook silk biology: the residues carrying it
 are Asp (+0.17) and Leu (+0.13), typical of the non-repetitive terminal
