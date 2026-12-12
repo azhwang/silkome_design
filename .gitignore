@@ -30,3 +30,5 @@ d5ma00154d2_suppl.csv
 llm_vs_regressor_results.json
 silk_tool_model_results*
 species_model_results*
+silkome-*-idv-grouped*.parquet
+esm_masp_*.npz

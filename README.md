@@ -317,51 +317,77 @@ setup: each sequence gets its species' single fiber value, but a fiber is
 made of several spidroins, so a per-species model that pools a species'
 sequences is the more natural formulation.
 
-## Per-species model (`species_model.py`) — RETRACTED: scored against model predictions, not measurements
+## Measured fiber properties: `species_model.py` on the Spider Silkome data
 
-The fiber labels are one measurement per species, so the unit is the
-species: pool all of its sequences (length-weighted composition, mean and
-max of the 66 intensive tool features, length-weighted mean ESM-2
-embedding) and predict its strength, toughness, E and strain. 449 species,
-but **349 have a single sequence**, so pooling only changes anything for
-100 of them. Shortcut to control: species with more sequences have
-slightly stronger, stiffer fibers (better-studied species), so every model
-also gets log n_seqs and length, and results are reported beyond n_seqs.
+(An earlier version of this section scored a per-species model against the
+`d5ma00154d2` `pre_*` columns; those are model predictions, so it is
+retracted and replaced by this one.)
 
-Scoring: 5-fold CV over species x 5 repeats, Spearman **inside each test
-fold** (pooled out-of-fold rho is biased negative even with one row per
-species: on the synthetic self-test the noise targets averaged -0.11
-pooled vs. -0.02 within-fold), species-bootstrap CIs, and a **family-wise
-permutation test**: every cell is compared with the maximum rho over all
-models and targets on label-permuted data (50 permutations; null median
-+0.10, 95th percentile +0.17).
+**Data.** [`lamm-mit/silkome-full-idv-grouped`](https://huggingface.co/datasets/lamm-mit/silkome-full-idv-grouped)
+(CC BY-NC 4.0, from Arakawa et al. 2022): one row per measured individual,
+with all of its silkome sequences (3,563, each tagged MaSp1 / MaSp2 / MiSp /
+AcSp / ...) and its dragline fiber's measured toughness, Young's modulus,
+strength and strain, plus family / genus / species. 270 individuals, 224
+species, 111 genera, 26 families. **All 270 target vectors match the Spider
+Silkome Database API exactly** (same genus and species too). Place the
+parquet in the repo root as `silkome-full-idv-grouped.parquet` (gitignored).
+
+**Model.** Per individual: log n_seqs, length, spidroin-category counts,
+composition over all sequences and over MaSp sequences only, and the 66
+intensive `bio_tools` features (mean and max) over MaSp sequences; ridge, plus
+gradient-boosted trees on the tool features. Every set except n_seqs also
+includes n_seqs and length. Within-fold Spearman, 5 folds x 5 repeats,
+bootstrap CIs, partial rho beyond n_seqs, family-wise permutation test.
+
+**Result 1: the number of sequences is a clade shortcut.** Under row-level
+or genus-grouped CV, log n_seqs alone predicts toughness (+0.31) and strain
+(+0.30 to +0.33) and clears the family-wise null; most sequence-content
+models add nothing beyond it. The effect is entirely between families:
+within each family with >= 8 individuals, rho(n_seqs, toughness) averages
++0.02 and rho(n_seqs, strain) +0.00. Araneidae (orb-weavers, 134 of the 270
+individuals) have ~20 sequences per individual and tougher, more extensible
+draglines; Salticidae have ~3 and the weakest. Genus-grouped CV barely
+differs from row-level CV, because the leak is at the clade level.
+
+**Result 2: under family-grouped CV almost nothing survives.** Holding out
+whole families (Araneidae is its own fold), within-fold rho [95% CI],
+partial beyond n_seqs [95% CI]:
 
 | model | strength | toughness | E | strain |
 |---|---|---|---|---|
-| n_seqs | +0.14 [+0.03,+0.22] | +0.09 [-0.02,+0.18] | +0.12 [+0.03,+0.20] | +0.06 [-0.02,+0.16] |
-| n_seqs + length | +0.03 [-0.04,+0.10] | +0.02 [-0.06,+0.08] | +0.09 [+0.00,+0.17] | -0.02 [-0.07,+0.06] |
-| composition | +0.07 [-0.02,+0.15] | +0.01 [-0.08,+0.10] | **+0.18 [+0.09,+0.26]** | +0.03 [-0.06,+0.12] |
-| tools, mean | +0.14 [+0.06,+0.22] | +0.03 [-0.05,+0.12] | +0.12 [+0.03,+0.20] | +0.04 [-0.06,+0.12] |
-| tools, mean+max | +0.16 [+0.08,+0.25] | +0.06 [-0.02,+0.15] | +0.15 [+0.07,+0.23] | +0.05 [-0.05,+0.14] |
-| tools, GBM | +0.02 [-0.06,+0.09] | +0.08 [-0.00,+0.16] | +0.13 [+0.04,+0.19] | +0.04 [-0.04,+0.11] |
-| ESM-2 35M, mean | +0.03 [-0.05,+0.10] | +0.00 [-0.09,+0.10] | +0.13 [+0.03,+0.20] | +0.04 [-0.05,+0.13] |
-| ESM-2 650M, mean | +0.09 [+0.01,+0.16] | +0.03 [-0.06,+0.13] | +0.13 [+0.04,+0.20] | +0.06 [-0.03,+0.14] |
+| n_seqs | +0.10 [-0.05,+0.22] | +0.12 [-0.03,+0.25] | +0.07 [-0.04,+0.16] | +0.10 [-0.04,+0.23] |
+| categories | +0.02 [-0.11,+0.15] | +0.07 [-0.08,+0.19] | +0.06 [-0.07,+0.19] | +0.09 [-0.05,+0.21] |
+| composition, all | +0.02 [-0.12,+0.15] | +0.12 [-0.01,+0.23] | +0.00 [-0.13,+0.15] | **+0.22 [+0.08,+0.34]**; +0.19 [+0.04,+0.31] |
+| composition, MaSp | +0.13 [-0.02,+0.24] | +0.16 [+0.01,+0.28] | +0.08 [-0.05,+0.20] | **+0.21 [+0.06,+0.32]**; +0.18 [+0.05,+0.29] |
+| tools, MaSp | +0.05 [-0.07,+0.17] | **+0.21 [+0.09,+0.31]**; +0.18 [+0.04,+0.29] | +0.02 [-0.09,+0.13] | +0.08 [-0.04,+0.20] |
+| tools, MaSp, GBM | -0.02 [-0.14,+0.11] | +0.12 [+0.01,+0.26] | -0.11 [-0.22,+0.00] | +0.12 [-0.02,+0.24] |
+| ESM-2 35M, MaSp | +0.12 [-0.01,+0.24] | **+0.26 [+0.10,+0.38]**; +0.23 [+0.08,+0.35] | +0.06 [-0.08,+0.17] | +0.16 [+0.03,+0.29]; +0.15 [+0.02,+0.27] |
 
-(within-fold rho [95% CI]; all models except n_seqs include n_seqs and
-length features.) **Only composition -> E survives the family-wise test**
-(p = 0.02; +0.16 beyond n_seqs). Tool features on strength (+0.16, +0.11
-beyond n_seqs) sit just under the null's 95th percentile. Toughness and
-strain: nothing. ESM-2 (35M and 650M) adds nothing over composition.
+Family-wise null without ESM: median +0.15, 95th percentile +0.21 (28
+cells); none of the hand-built feature cells is significant. With the ESM-2
+35M row added (32 cells, null 95th percentile +0.21), **ESM-2 35M on MaSp
+sequences -> toughness is the one cell that clears the family-wise test**
+(+0.26, p = 0.02, the smallest p 50 permutations can give; +0.23 beyond
+n_seqs). Its partial rho is larger under family CV than under genus CV
+(+0.16), which is the opposite of what a clade leak would do. The MaSp tool
+features point the same way (+0.18 beyond n_seqs, not significant).
 
-The E signal is not the textbook silk biology: the residues carrying it
-are Asp (+0.17) and Leu (+0.13), typical of the non-repetitive terminal
-domains, not poly-Ala or Gly motifs. Two explanations the data cannot yet
-separate: (a) which parts of the spidroins a species' sequence set covers
-(terminal fragments vs. repeat regions), and (b) relatedness: related
-species share composition and fiber properties, and with no species or
-genus names in the file the CV cannot keep relatives out of training.
-Matching the label vectors to Arakawa et al.'s species table would give
-names, and with them genus-grouped CV.
+The other recurring signal is composition -> strain beyond n_seqs: +0.25
+(genus CV), +0.19 (family CV), and +0.25 [+0.04,+0.40] when ranking
+individuals within Araneidae alone. Strength and Young's modulus: nothing
+under any split.
+
+Genus-grouped CV (111 genera), within-fold rho and partial beyond n_seqs,
+for comparison: n_seqs toughness +0.31 / strain +0.30; composition, all ->
+strain +0.37 (partial +0.25); tools, MaSp -> toughness +0.27 (+0.09);
+ESM-2 35M -> toughness +0.30 (+0.16), strain +0.32 (+0.19). Null 95th
+percentile +0.18. Many cells are significant under genus CV, but mostly
+through n_seqs, the family-level shortcut.
+
+Full tables: `species_model_results_{individual,genus,family}*.json`
+(regenerate with `--cv individual|genus|family`, and `--embeddings
+<npz>` for the ESM row; embeddings are mean-pooled ESM-2 over each
+individual's MaSp sequences, cached in an `.npz` keyed by sequence).
 
 ## Stage 2/3: real ORPO pairs
 

@@ -82,11 +82,18 @@ Full roadmap (5 stages):
   table). The code (`silk_tool_model.py --labels fiber`,
   `fiber_label_eval.py`, `species_model.py`) stays valid for real
   species-level labels.
-- **Real fiber labels: Spider Silkome Database** (spider-silkome.org,
-  `/api/mechanical_properties.json`: 446 dragline samples, 393 with all four
-  tensile properties, 277 species, with family/genus/species) and Arakawa
-  et al. 2022 Data S1-S4 (Europe PMC PMC9555773). **Blocker:** no
-  sequence-to-species link yet for the silkome sequences.
+- **Measured fiber labels, linked to sequences (`species_model.py`): RUN.**
+  HF `lamm-mit/silkome-full-idv-grouped`: 270 measured individuals (224
+  species, 111 genera, 26 families), each with all of its silkome sequences
+  and the dragline's toughness / E / strength / strain. All 270 match the
+  Spider Silkome Database API exactly. Findings: (1) the number of
+  sequences per individual is a clade shortcut (Araneidae have ~20 and
+  tougher, more extensible silk): it predicts toughness and strain at
+  +0.3 under genus CV but ~0 within families. (2) Under family-grouped CV
+  only ESM-2 35M on MaSp sequences -> toughness clears the family-wise
+  permutation test (+0.26, +0.23 beyond n_seqs). Composition -> strain
+  (+0.19 beyond n_seqs) and MaSp tools -> toughness (+0.18) are
+  candidates. Strength and E: nothing. Table in README.md.
 - **Fixed: `proline_rich_turn` matched poly-Ala; checker ignored
   underscore motif names.** `bio_tools.py` now requires prolines
   (`(?:A?P){3,}A?`, >= 6 residues); `grounding_checker.py` motif terms also
@@ -104,14 +111,13 @@ Full roadmap (5 stages):
 - **No training has been run.** No SFT, ORPO, or GRPO training has been
   executed. Everything above is data/reward pipeline scaffolding.
 
-**Immediate next step:** link silkome sequences to species (the SilkomeGPT
-`ALL_SILK_SEQ.csv` may carry species; otherwise SSDB per-species spidroin
-sets), join them to SSDB's measured dragline properties, then rerun
-`species_model.py` with genus-grouped CV. Until then there is no valid
-fiber-level benchmark: the per-chain labels (d1) do not track fiber
-mechanics and the d2 `pre_*` values are predictions. After that: an ORPO
-correctness label on measured fiber properties, then the PRM judge and
-training.
+**Immediate next step:** the family-grouped species benchmark is the
+valid fiber-level target (the per-chain d1 labels do not track fiber
+mechanics; the d2 `pre_*` values are predictions). Score the LLM traces
+(and an LLM given ESM/tool outputs, silk plan step 3) on it, per
+individual, with family-grouped evaluation and n_seqs partialled out.
+Then an ORPO correctness label on measured fiber properties, then the PRM
+judge and training.
 
 ## Setup
 
