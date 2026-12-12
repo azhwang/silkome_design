@@ -11,9 +11,10 @@ with mechanical labels — sequence, force_vector, strength, toughness, and
 normalized `strength_norm`/`toughness_norm` in `[0, 1]`),
 supplementary data from the RSC paper at
 https://pubs.rsc.org/ma/article/6/13/4267/896018. `d5ma00154d2_suppl.csv`
-is the same 2,177 rows plus `Pred_Prop` and `pre_*` columns, which look
-like **measured fiber-level properties per species**, not model
-predictions (see "Fiber-level labels" below; confirm in the paper's SI). `ALL_SILK_SEQ.csv` (10,449
+is the same 2,177 rows plus `Pred_Prop` and `pre_*` columns, which are
+**a generative model's predicted fiber properties**, not measurements (an
+earlier version of this README said the opposite; see "Fiber-level labels"
+below). `ALL_SILK_SEQ.csv` (10,449
 sequences, no mechanical properties) is the raw sequence pool from
 [SilkomeGPT](https://github.com/lamm-mit/SilkomeGPT). All three are
 gitignored (large, externally sourced — not ours to redistribute here);
@@ -246,15 +247,35 @@ see the next section for why that matters.
 
 ## Fiber-level labels (`d5ma00154d2_suppl.csv`)
 
-**What the `pre_*` columns are.** Strength (mean 1.19, GPa scale),
-toughness (0.12), Young's modulus `E` (9.5) and strain (18.4, %), each with
-an SD column and a `*Norm` copy; `Pred_Prop` is the 8 normalized values as
-a vector. Evidence they are measured per species rather than predicted per
-sequence: 449 distinct vectors over 2,177 rows (about the number of species
-Arakawa et al. measured); one vector is shared by 293 different sequences;
-they carry replicate-style SDs; and **7 identical sequences carry different
-vectors**, which no deterministic sequence model produces. Treat the
-species reading as likely, not confirmed.
+**RETRACTED READING — the `pre_*` columns are model predictions.** They
+hold strength, toughness, Young's modulus `E` and strain (plus SD columns
+and `*Norm` copies); `Pred_Prop` is the 8 normalized values. An earlier
+version of this section argued they were measured per species (449
+distinct vectors, one shared by 293 sequences, identical sequences with
+different vectors). Checking against the Spider Silkome Database (SSDB,
+the Arakawa lab's measurements, 446 dragline samples) showed otherwise:
+
+- Some `Pred_Prop` entries have 9, 21, 31 or 32 numbers instead of 8,
+  the signature of a generative language model that kept emitting numbers
+  and was truncated.
+- Each `pre_X` is exactly `Norm * (SSDB max - SSDB min) + SSDB min`
+  (E 0.38-37, strength 0.17-3.33, strain 5.1-53.2, toughness
+  0.005-0.39): normalized model output decoded with the database's ranges.
+- Only 117 of 449 vectors match any SSDB sample on all four properties.
+- Stochastic generation explains identical sequences with different
+  outputs; collapse onto a common output explains 293 sequences sharing
+  one vector; memorized training values explain the 117 exact matches.
+
+So these are not labels, and the 449 `Pred_Prop` groups are not species.
+**Every fiber-label result below (this section and "Per-species model")
+was scored against another model's predictions and is retracted.** The
+code (`--labels fiber`, `fiber_label_eval.py`, `species_model.py`) is still
+correct for species-level labels; it needs real ones. Real measured
+fiber properties with species names are in SSDB
+(`/api/mechanical_properties.json`, 393 samples with all four tensile
+properties, 277 species) and in Arakawa et al. 2022 Data S1-S4
+(Europe PMC, PMC9555773). What is missing is a sequence-to-species link
+for the silkome sequences.
 
 **They are unrelated to the per-chain labels and to length.** Over rows,
 Spearman of each fiber property with chain length is -0.10 to +0.07, and
@@ -296,7 +317,7 @@ setup: each sequence gets its species' single fiber value, but a fiber is
 made of several spidroins, so a per-species model that pools a species'
 sequences is the more natural formulation.
 
-## Per-species model (`species_model.py`)
+## Per-species model (`species_model.py`) — RETRACTED: scored against model predictions, not measurements
 
 The fiber labels are one measurement per species, so the unit is the
 species: pool all of its sequences (length-weighted composition, mean and

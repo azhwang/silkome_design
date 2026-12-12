@@ -73,24 +73,20 @@ Full roadmap (5 stages):
   Per-chain labels: GBM on 66 intensive tool features reaches partial rho
   +0.29 strength / +0.23 toughness beyond length, about ESM-2 650M; beats
   composition on strength only (+0.07 [+0.01,+0.13]).
-- **Fiber-level labels found (`d5ma00154d2_suppl.csv` `pre_*`): likely
-  measured per species, NOT model predictions** (449 distinct vectors; 7
-  identical sequences carry different values). They are uncorrelated with
-  chain length and with the per-chain labels (|rho| <= 0.11), and the n=500
-  LLM traces do not predict them (strength -0.09, toughness -0.19).
-  `--labels fiber` (species-grouped CV) + `fiber_label_eval.py` (within-fold
-  rho; pooled OOF rho is badly biased negative with species groups): best
-  is weak, toughness ~+0.1 for tool models, E +0.15 for GBM, strength and
-  strain ~0. ESM-2 not yet run on these labels. Tables in README.md.
-  **Decision (user): the benchmark uses the fiber labels, with a
-  per-species model.**
-- **Per-species model (`species_model.py`): RUN.** 449 species (349 with
-  one sequence). Within-fold rho, family-wise permutation null (95th pct
-  +0.17): only composition -> E survives (+0.18, p = 0.02), carried by Asp
-  and Leu (terminal-domain residues, not poly-Ala/Gly). Tools on strength
-  +0.16 just under the null; toughness and strain nothing; ESM-2 35M and
-  650M add nothing (650M: strength +0.09, E +0.13). n_seqs is a shortcut (+0.14 on strength). Relatedness between
-  species is uncontrolled (no species names in the file).
+- **`d5ma00154d2_suppl.csv` `pre_*` columns are a generative model's
+  PREDICTIONS, not measured fiber labels** (run-on `Pred_Prop` vectors of
+  up to 32 numbers; values are normalized outputs decoded with SSDB's
+  min/max; only 117/449 match an SSDB sample). An earlier session called
+  them measured per-species labels: wrong. **All results scored against
+  them are retracted** (LLM-vs-fiber, `--labels fiber`, the per-species
+  table). The code (`silk_tool_model.py --labels fiber`,
+  `fiber_label_eval.py`, `species_model.py`) stays valid for real
+  species-level labels.
+- **Real fiber labels: Spider Silkome Database** (spider-silkome.org,
+  `/api/mechanical_properties.json`: 446 dragline samples, 393 with all four
+  tensile properties, 277 species, with family/genus/species) and Arakawa
+  et al. 2022 Data S1-S4 (Europe PMC PMC9555773). **Blocker:** no
+  sequence-to-species link yet for the silkome sequences.
 - **Fixed: `proline_rich_turn` matched poly-Ala; checker ignored
   underscore motif names.** `bio_tools.py` now requires prolines
   (`(?:A?P){3,}A?`, >= 6 residues); `grounding_checker.py` motif terms also
@@ -108,16 +104,14 @@ Full roadmap (5 stages):
 - **No training has been run.** No SFT, ORPO, or GRPO training has been
   executed. Everything above is data/reward pipeline scaffolding.
 
-**Immediate next step:** sequence -> fiber-property signal is weak at
-best (one surviving cell, rho +0.18), so before any LLM work: (1) get
-species names for the label vectors (Arakawa et al.'s species-level
-property table) to enable genus-grouped CV and rule out relatedness
-leakage; (2) re-define the ORPO correctness label on fiber properties (the
-current one uses per-chain labels, which do not track fiber mechanics);
-(3) decide with Markus whether a benchmark whose best model reaches rho
-~0.2 is the paper, i.e. "sequence-only models, LLM reasoning included,
-barely predict measured fiber mechanics". The PRM judge and training
-passes come after that.
+**Immediate next step:** link silkome sequences to species (the SilkomeGPT
+`ALL_SILK_SEQ.csv` may carry species; otherwise SSDB per-species spidroin
+sets), join them to SSDB's measured dragline properties, then rerun
+`species_model.py` with genus-grouped CV. Until then there is no valid
+fiber-level benchmark: the per-chain labels (d1) do not track fiber
+mechanics and the d2 `pre_*` values are predictions. After that: an ORPO
+correctness label on measured fiber properties, then the PRM judge and
+training.
 
 ## Setup
 
