@@ -90,10 +90,11 @@ Full roadmap (5 stages):
   sequences per individual is a clade shortcut (Araneidae have ~20 and
   tougher, more extensible silk): it predicts toughness and strain at
   +0.3 under genus CV but ~0 within families. (2) Under family-grouped CV
-  only ESM-2 35M on MaSp sequences -> toughness clears the family-wise
-  permutation test (+0.26, +0.23 beyond n_seqs). Composition -> strain
-  (+0.19 beyond n_seqs) and MaSp tools -> toughness (+0.18) are
-  candidates. Strength and E: nothing. Table in README.md.
+  the best candidate is MaSp -> toughness (+0.18 to +0.23 beyond n_seqs
+  for tools, ESM-2 35M and 650M), but only the 35M cell clears the
+  family-wise permutation test (p = 0.02; 650M p = 0.06): not yet
+  established. Composition -> strain (+0.19 beyond n_seqs) is the other
+  candidate. Strength and E: nothing. Table in README.md.
 - **Fixed: `proline_rich_turn` matched poly-Ala; checker ignored
   underscore motif names.** `bio_tools.py` now requires prolines
   (`(?:A?P){3,}A?`, >= 6 residues); `grounding_checker.py` motif terms also

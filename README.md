@@ -362,15 +362,18 @@ partial beyond n_seqs [95% CI]:
 | tools, MaSp | +0.05 [-0.07,+0.17] | **+0.21 [+0.09,+0.31]**; +0.18 [+0.04,+0.29] | +0.02 [-0.09,+0.13] | +0.08 [-0.04,+0.20] |
 | tools, MaSp, GBM | -0.02 [-0.14,+0.11] | +0.12 [+0.01,+0.26] | -0.11 [-0.22,+0.00] | +0.12 [-0.02,+0.24] |
 | ESM-2 35M, MaSp | +0.12 [-0.01,+0.24] | **+0.26 [+0.10,+0.38]**; +0.23 [+0.08,+0.35] | +0.06 [-0.08,+0.17] | +0.16 [+0.03,+0.29]; +0.15 [+0.02,+0.27] |
+| ESM-2 650M, MaSp | +0.15 [-0.00,+0.28] | +0.23 [+0.10,+0.34]; +0.20 [+0.08,+0.31] | +0.08 [-0.05,+0.19] | +0.16 [+0.03,+0.28]; +0.14 [+0.00,+0.27] |
 
 Family-wise null without ESM: median +0.15, 95th percentile +0.21 (28
-cells); none of the hand-built feature cells is significant. With the ESM-2
-35M row added (32 cells, null 95th percentile +0.21), **ESM-2 35M on MaSp
-sequences -> toughness is the one cell that clears the family-wise test**
-(+0.26, p = 0.02, the smallest p 50 permutations can give; +0.23 beyond
-n_seqs). Its partial rho is larger under family CV than under genus CV
-(+0.16), which is the opposite of what a clade leak would do. The MaSp tool
-features point the same way (+0.18 beyond n_seqs, not significant).
+cells); none of the hand-built feature cells is significant. Adding one ESM
+row (32 cells): **ESM-2 35M on MaSp sequences -> toughness clears the
+family-wise test** (+0.26, p = 0.02, the smallest p 50 permutations can
+give; +0.23 beyond n_seqs), **but ESM-2 650M does not** (+0.23, p = 0.06,
+null 95th percentile +0.22). So treat MaSp -> toughness as the strongest
+candidate signal (35M, 650M and the tool features all give +0.18 to +0.23
+beyond n_seqs with families held out), not as an established result. Its
+partial rho is no smaller under family CV than under genus CV (35M +0.16,
+650M +0.14), which is the opposite of what a clade leak would do.
 
 The other recurring signal is composition -> strain beyond n_seqs: +0.25
 (genus CV), +0.19 (family CV), and +0.25 [+0.04,+0.40] when ranking
@@ -380,8 +383,8 @@ under any split.
 Genus-grouped CV (111 genera), within-fold rho and partial beyond n_seqs,
 for comparison: n_seqs toughness +0.31 / strain +0.30; composition, all ->
 strain +0.37 (partial +0.25); tools, MaSp -> toughness +0.27 (+0.09);
-ESM-2 35M -> toughness +0.30 (+0.16), strain +0.32 (+0.19). Null 95th
-percentile +0.18. Many cells are significant under genus CV, but mostly
+ESM-2 35M -> toughness +0.30 (+0.16), strain +0.32 (+0.19); ESM-2 650M
++0.29 (+0.14), +0.32 (+0.20). Null 95th percentile +0.18 to +0.19. Many cells are significant under genus CV, but mostly
 through n_seqs, the family-level shortcut.
 
 Full tables: `species_model_results_{individual,genus,family}*.json`
