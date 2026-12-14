@@ -110,6 +110,13 @@ Full roadmap (5 stages):
   +0.8) and adds nothing. Taxonomy adds toughness via the clade.
   Predictions are compressed (CV 0.1-0.2 vs 0.4-0.6 measured) and track
   n_seqs. Table in README.md.
+- **The tools gain does NOT replicate (`trace_gain_test.py`).** A second
+  independent sample of seq_only and tools (540 calls): tools scores -0.01
+  to +0.07; the averaged tools - seq_only gap is not significant (p >= 0.2
+  on every property). Test-retest is +0.55 to +0.76: the LLM's judgments
+  are consistent but don't track the measurements. No LLM cell clears the
+  family-wise null. One sample per prompt can't rank conditions (the swing
+  between draws is about 0.15).
 - **Fixed: `proline_rich_turn` matched poly-Ala; checker ignored
   underscore motif names.** `bio_tools.py` now requires prolines
   (`(?:A?P){3,}A?`, >= 6 residues); `grounding_checker.py` motif terms also
@@ -127,15 +134,16 @@ Full roadmap (5 stages):
 - **No training has been run.** No SFT, ORPO, or GRPO training has been
   executed. Everything above is data/reward pipeline scaffolding.
 
-**Immediate next step:** decide what the LLM is for, given that with tools
-it reaches only about the regressors' level. Options: (a) test whether the
-tools / E gain is real (a second sample per individual: is the variance
-between runs below the condition gap? also a family-wise permutation for
-the LLM cells); (b) build the ORPO correctness label on measured fiber
-properties from these 1,080 traces (rank-based, within family folds), with
-n_seqs- and taxonomy-driven reasoning as the rejected side; (c) grounding
-audit of the `tools` traces (does grounding go with accuracy?). Then the
-PRM judge and training.
+**Immediate next step:** decide what the LLM is for. Prompted GPT-5.5 has no
+established fiber-level signal (sequence, tools, model hints; family
+folds, replicated). The only signal is the ESM-2 regressor on toughness
+(+0.26). Options: (a) make the benchmark paper's negative result the
+finding (LLM reasoning vs embeddings vs shortcuts, with replication);
+(b) give the LLM a feature that carries signal (e.g. per-feature
+within-family correlations, or ESM predictions with calibration), testing
+any condition with >= 2 samples; (c) train on the dataset (silk plan step
+4) with family-held-out evaluation. The ORPO correctness label and
+grounding audit only make sense once some condition beats the regressor.
 
 ## Setup
 

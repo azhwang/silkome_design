@@ -480,6 +480,33 @@ partial beyond n_seqs, within-family, pooled):
   predictions correlate +0.49 to +0.64 with the number of sequences, even
   though the prompt says the count reflects sequencing depth.
 
+**Replication: the tools gain is not real** (`trace_gain_test.py`). A
+second, independent sample of `seq_only` and `tools` for all 270
+individuals (540 calls, 0 errors):
+
+| | strength | toughness | E | strain |
+|---|---|---|---|---|
+| tools, sample 0 | +0.11 | +0.18 | +0.13 | +0.12 |
+| tools, sample 1 | -0.01 | +0.01 | -0.01 | +0.07 |
+| seq_only, sample 0 / 1 | +0.03 / -0.01 | +0.07 / +0.15 | -0.01 / -0.02 | +0.08 / +0.03 |
+| tools - seq_only gap, 2 samples averaged | +0.07 (p 0.25) | -0.02 (p 0.79) | +0.06 (p 0.21) | +0.02 (p 0.67) |
+| test-retest rho, tools / seq_only | +0.70 / +0.55 | +0.72 / +0.64 | +0.67 / +0.73 | +0.76 / +0.74 |
+
+The gain is gone in fresh completions, and the averaged gap is not
+significant for any property (paired permutation, 1,000 swaps). The
+predictions are fairly reproducible (test-retest +0.55 to +0.76). So the
+LLM makes consistent judgments from the sequences, but the consistent
+part doesn't track the measurements. Sample 0's +0.18 / +0.13 came from
+the draw-specific part, i.e. luck. Already on sample 0 alone, no LLM cell
+cleared the family-wise null over 4 conditions x 4 targets (95th
+percentile +0.19; best taxonomy -> toughness p = 0.06, tools -> toughness
+p = 0.08). **Conclusion: GPT-5.5, prompted with sequences and with or
+without tool summaries, has no established fiber-level signal under
+family-held-out evaluation.** The regression models (ESM-2 -> toughness
++0.26) remain the only signal. One sample per prompt is not enough to rank
+LLM conditions: the draw-to-draw swing (about 0.15) is as large as any
+condition effect.
+
 Regenerate: `species_trace_generation.py --run` (resumable; needs
 `OPENAI_API_KEY`), then `--score species_traces.jsonl`.
 
