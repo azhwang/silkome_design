@@ -392,6 +392,40 @@ Full tables: `species_model_results_{individual,genus,family}*.json`
 <npz>` for the ESM row; embeddings are mean-pooled ESM-2 over each
 individual's MaSp sequences, cached in an `.npz` keyed by sequence).
 
+### LLM traces on the measured-fiber benchmark: `llm_species_eval.py`
+
+The n=500 traces predict strength and toughness for ~125-residue d1
+fragments. 327 of the 437 traced fragments are substrings of MaSp sequences
+in the measured-individual dataset (110 match nothing), which covers 173 of
+the 270 individuals but only 11 families, 119 of them Araneidae. Each
+individual's LLM prediction is the mean over its mapped fragments. Scored
+with `species_model`'s family folds (same seeds); within-fold rho [95% CI
+over individuals], partial beyond n_seqs, mean within-family rho (families
+with >= 8 covered individuals), pooled rho:
+
+| predictor -> fiber property | family folds | partial \| n_seqs | within-family | pooled |
+|---|---|---|---|---|
+| LLM, tools shown -> strength | -0.20 [-0.40,+0.05] | -0.18 | -0.22 | -0.10 |
+| LLM, tools shown -> toughness | +0.12 [-0.14,+0.33] | +0.11 | +0.08 | +0.01 |
+| LLM, tools withheld -> strength | +0.04 [-0.21,+0.32] | +0.10 | -0.03 | +0.06 |
+| LLM, tools withheld -> toughness | +0.18 [-0.08,+0.42] | +0.19 | +0.04 | +0.06 |
+| d1 per-chain label -> strength | +0.03 [-0.20,+0.27] | +0.03 | +0.06 | -0.02 |
+| d1 per-chain label -> toughness | -0.05 [-0.30,+0.23] | -0.05 | +0.04 | -0.06 |
+| species_model ESM-2 35M (family CV) -> strength | +0.10 [-0.15,+0.32] | +0.08 | +0.09 | +0.14 |
+| species_model ESM-2 35M (family CV) -> toughness | +0.07 [-0.15,+0.33] | +0.07 | +0.13 | +0.08 |
+
+**The LLM traces show no fiber-level signal, but this subset can't show
+one for anything.** Every LLM cell's CI spans 0; showing the tools makes
+nothing better (strength is the most negative cell). The d1 per-chain
+labels, the scale the LLM was prompted on, are also ~0 against measured
+fiber properties, so even a perfect per-chain predictor would score ~0
+here. The trained species models (ESM-2 35M scores +0.26 on toughness
+across all 270 individuals) also fall to ~0 on these 173. The covered set
+is mostly one family, has 1-15 short fragments per individual, and gives
+CIs of about +/-0.25. The traces were therefore never a test of
+fiber-level prediction. A real test needs new traces prompted per
+individual, on its MaSp sequences, for all 270 individuals.
+
 ## Stage 2/3: real ORPO pairs
 
 `orpo_trace_pool.py` generates K tool-grounded + K tool-withheld

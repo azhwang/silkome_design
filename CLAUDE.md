@@ -95,6 +95,12 @@ Full roadmap (5 stages):
   family-wise permutation test (p = 0.02; 650M p = 0.06): not yet
   established. Composition -> strain (+0.19 beyond n_seqs) is the other
   candidate. Strength and E: nothing. Table in README.md.
+- **LLM traces on the measured-fiber benchmark (`llm_species_eval.py`):
+  no signal, but uninformative.** The n=500 d1 fragments map, by substring,
+  onto 173 individuals (11 families, 119 Araneidae). LLM vs fiber
+  property, family folds: -0.20 to +0.18, every CI spans 0; the d1
+  per-chain labels and the trained ESM species model also score ~0 on this
+  subset. The existing traces can't test fiber-level prediction.
 - **Fixed: `proline_rich_turn` matched poly-Ala; checker ignored
   underscore motif names.** `bio_tools.py` now requires prolines
   (`(?:A?P){3,}A?`, >= 6 residues); `grounding_checker.py` motif terms also
@@ -112,13 +118,14 @@ Full roadmap (5 stages):
 - **No training has been run.** No SFT, ORPO, or GRPO training has been
   executed. Everything above is data/reward pipeline scaffolding.
 
-**Immediate next step:** the family-grouped species benchmark is the
-valid fiber-level target (the per-chain d1 labels do not track fiber
-mechanics; the d2 `pre_*` values are predictions). Score the LLM traces
-(and an LLM given ESM/tool outputs, silk plan step 3) on it, per
-individual, with family-grouped evaluation and n_seqs partialled out.
-Then an ORPO correctness label on measured fiber properties, then the PRM
-judge and training.
+**Immediate next step:** generate new LLM traces per measured individual
+(all 270 in `silkome-full-idv-grouped`, prompted on its MaSp sequences, and
+predicting fiber properties, not per-chain labels), with and without tool
+outputs and with ESM/tool-model predictions (silk plan step 3). Score them
+with `llm_species_eval.py`-style family-grouped evaluation, n_seqs
+partialled out, against the species_model family-CV table. Then an ORPO
+correctness label on measured fiber properties, then the PRM judge and
+training.
 
 ## Setup
 
@@ -139,7 +146,7 @@ your shell before running anything.
 
 ```bash
 # Regression-check every module (each has a __main__ demo/test)
-for f in grounding_checker orpo_pair_construction staged_grpo_rewards bio_tools trace_generation silk_regressor silk_tool_model fiber_label_eval species_model; do
+for f in grounding_checker orpo_pair_construction staged_grpo_rewards bio_tools trace_generation silk_regressor silk_tool_model fiber_label_eval species_model llm_species_eval; do
   python3 $f.py
 done
 
