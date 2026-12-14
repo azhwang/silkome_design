@@ -23,6 +23,7 @@ Usage:
   python3 species_trace_generation.py                     # mock self-test, no API
   OPENAI_API_KEY=... python3 species_trace_generation.py --run --limit 8     # pilot
   OPENAI_API_KEY=... python3 species_trace_generation.py --run               # all 270 x 4
+  OPENAI_API_KEY=... python3 species_trace_generation.py --run --sample 1 --conditions seq_only tools  # replicate
   python3 species_trace_generation.py --score species_traces.jsonl
 """
 
@@ -199,14 +200,14 @@ def done_keys(path):
         for line in open(path):
             r = json.loads(line)
             if r.get("prediction") is not None:
-                keys.add((str(r["idv"]), r["condition"]))
+                keys.add((str(r["idv"]), r["condition"], r.get("sample", 0)))
     return keys
 
 
-def run_batch(df, out, conditions, hints=None, llm=call_llm, workers=8, limit=None, retries=4):
+def run_batch(df, out, conditions, hints=None, llm=call_llm, workers=8, limit=None, retries=4, sample=0):
     rows = df if limit is None else df.iloc[:limit]
     done = done_keys(out)
-    jobs = [(row, c) for row in rows.itertuples() for c in conditions if (str(row.idv), c) not in done]
+    jobs = [(row, c) for row in rows.itertuples() for c in conditions if (str(row.idv), c, sample) not in done]
     print(f"{len(jobs)} calls to make ({len(done)} already done) -> {out}", flush=True)
     lock = threading.Lock()
     stats = dict(ok=0, parse_fail=0, error=0, prompt_tokens=0, completion_tokens=0)
@@ -221,9 +222,10 @@ def run_batch(df, out, conditions, hints=None, llm=call_llm, workers=8, limit=No
                 raise
             except Exception as e:  # transient API errors: back off and retry
                 if attempt == retries - 1:
-                    return dict(idv=str(row.idv), condition=c, error=f"{type(e).__name__}: {e}", prediction=None)
+                    return dict(idv=str(row.idv), condition=c, sample=sample, error=f"{type(e).__name__}: {e}",
+                                prediction=None)
                 time.sleep(2 ** attempt * 5)
-        return dict(idv=str(row.idv), condition=c, model=MODEL_NAME, prediction=parse_answer(text),
+        return dict(idv=str(row.idv), condition=c, sample=sample, model=MODEL_NAME, prediction=parse_answer(text),
                     reasoning=parse_reasoning(text), completion=text, usage=usage,
                     prompt_chars=len(prompt), n_sequences=len(masp_set(row.seqs, row.cats)))
 
@@ -363,6 +365,8 @@ def main():
     ap.add_argument("--conditions", nargs="+", default=CONDITIONS, choices=CONDITIONS)
     ap.add_argument("--limit", type=int, help="first N individuals only (pilot)")
     ap.add_argument("--workers", type=int, default=8)
+    ap.add_argument("--sample", type=int, default=0,
+                    help="replicate index: a new index draws an independent completion per (individual, condition)")
     ap.add_argument("--seed", type=int, default=0, help="shuffle seed for individual order")
     args = ap.parse_args()
 
@@ -370,7 +374,8 @@ def main():
         df = load_idv_grouped(args.data_path)
         df = df.sample(frac=1, random_state=args.seed).reset_index(drop=True)  # pilot = random individuals
         hints = model_hints(pd.read_csv(args.oof)) if "tools_model" in args.conditions else None
-        stats = run_batch(df, args.out, args.conditions, hints, workers=args.workers, limit=args.limit)
+        stats = run_batch(df, args.out, args.conditions, hints, workers=args.workers, limit=args.limit,
+                          sample=args.sample)
         print("done", stats)
     elif args.score:
         oof = pd.read_csv(args.oof) if args.oof and os.path.exists(args.oof) else None

@@ -34,3 +34,4 @@ silkome-*-idv-grouped*.parquet
 esm_masp_*.npz
 llm_species_eval_results*
 species_traces*
+trace_gain_test_results*
