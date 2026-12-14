@@ -101,6 +101,15 @@ Full roadmap (5 stages):
   property, family folds: -0.20 to +0.18, every CI spans 0; the d1
   per-chain labels and the trained ESM species model also score ~0 on this
   subset. The existing traces can't test fiber-level prediction.
+- **Per-individual LLM traces (`species_trace_generation.py`): RUN, all 270
+  x 4 conditions, 1,080 GPT-5.5 calls, 0 errors.** Family folds:
+  sequence alone gives ~0. With tool outputs: toughness +0.18 (+0.14
+  beyond n_seqs), E +0.13 (no regressor gets E). Gains over sequence-only
+  are +0.08 to +0.14 with CIs touching 0. The LLM doesn't beat ESM on
+  toughness (+0.26). Shown model percentiles, it copies them (rho +0.7 to
+  +0.8) and adds nothing. Taxonomy adds toughness via the clade.
+  Predictions are compressed (CV 0.1-0.2 vs 0.4-0.6 measured) and track
+  n_seqs. Table in README.md.
 - **Fixed: `proline_rich_turn` matched poly-Ala; checker ignored
   underscore motif names.** `bio_tools.py` now requires prolines
   (`(?:A?P){3,}A?`, >= 6 residues); `grounding_checker.py` motif terms also
@@ -118,14 +127,15 @@ Full roadmap (5 stages):
 - **No training has been run.** No SFT, ORPO, or GRPO training has been
   executed. Everything above is data/reward pipeline scaffolding.
 
-**Immediate next step:** generate new LLM traces per measured individual
-(all 270 in `silkome-full-idv-grouped`, prompted on its MaSp sequences, and
-predicting fiber properties, not per-chain labels), with and without tool
-outputs and with ESM/tool-model predictions (silk plan step 3). Score them
-with `llm_species_eval.py`-style family-grouped evaluation, n_seqs
-partialled out, against the species_model family-CV table. Then an ORPO
-correctness label on measured fiber properties, then the PRM judge and
-training.
+**Immediate next step:** decide what the LLM is for, given that with tools
+it reaches only about the regressors' level. Options: (a) test whether the
+tools / E gain is real (a second sample per individual: is the variance
+between runs below the condition gap? also a family-wise permutation for
+the LLM cells); (b) build the ORPO correctness label on measured fiber
+properties from these 1,080 traces (rank-based, within family folds), with
+n_seqs- and taxonomy-driven reasoning as the rejected side; (c) grounding
+audit of the `tools` traces (does grounding go with accuracy?). Then the
+PRM judge and training.
 
 ## Setup
 

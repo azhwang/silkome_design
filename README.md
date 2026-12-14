@@ -426,6 +426,63 @@ CIs of about +/-0.25. The traces were therefore never a test of
 fiber-level prediction. A real test needs new traces prompted per
 individual, on its MaSp sequences, for all 270 individuals.
 
+### Per-individual LLM traces: `species_trace_generation.py`
+
+GPT-5.5, one prompt per measured individual (all 270), each giving its MaSp
+sequences and asking for dragline strength / toughness / E / strain. Four
+conditions:
+- `seq_only`: the sequences alone.
+- `tools`: plus a 12-feature `bio_tools` summary per sequence.
+- `tools_model`: plus the species_model family-CV predictions (ESM / tools /
+  composition) as percentiles.
+- `taxonomy`: sequences plus family / genus / species, as a probe.
+
+1,080 calls, 0 errors, 0 parse failures; 1.85M prompt tokens and 1.52M
+completion tokens. Scored with family folds (within-fold rho [95% CI],
+partial beyond n_seqs, within-family, pooled):
+
+| predictor | strength | toughness | E | strain |
+|---|---|---|---|---|
+| LLM, seq_only | +0.03 [-0.09,+0.17] | +0.07 [-0.08,+0.18] | -0.01 [-0.15,+0.11] | +0.08 [-0.07,+0.20] |
+| LLM, tools | +0.11 [-0.02,+0.24] | **+0.18 [+0.04,+0.28]**; +0.14 | **+0.13 [+0.00,+0.26]**; +0.14 | +0.12 [-0.01,+0.24] |
+| LLM, tools_model | **+0.15 [+0.01,+0.27]**; +0.12 | +0.13 [-0.02,+0.25] | +0.05 [-0.07,+0.18] | **+0.15 [+0.02,+0.29]**; +0.11 |
+| LLM, taxonomy (probe) | +0.02 [-0.11,+0.17] | **+0.19 [+0.06,+0.28]**; +0.15 (pooled +0.29) | +0.06 [-0.08,+0.16] | +0.15 [-0.00,+0.28] |
+| n_seqs | +0.10 | +0.12 (pooled +0.32) | -0.09 | +0.10 (pooled +0.33) |
+| species_model ESM-2 35M | +0.13 [-0.00,+0.26] | **+0.26 [+0.09,+0.38]**; +0.23 | +0.08 | +0.16 [+0.02,+0.30]; +0.15 |
+| species_model tools | +0.04 | **+0.21 [+0.08,+0.31]**; +0.17 | +0.00 | +0.08 |
+| species_model composition | +0.06 | +0.15 | +0.04 | **+0.20 [+0.05,+0.32]**; +0.17 |
+
+**Findings.**
+- **From raw sequence alone the LLM predicts nothing** (all four
+  properties about 0).
+- **Tool outputs help, a little.** They lift toughness to +0.18 (+0.14
+  beyond n_seqs) and E to +0.13 (+0.14). No regression model gets E (best
+  +0.08). Against `seq_only`, the paired-bootstrap gains are toughness
+  +0.11 [-0.02,+0.22], E +0.14 [-0.01,+0.26] and strength +0.08; each CI
+  touches 0, so none is established. The LLM cells also aren't corrected
+  for the 16 comparisons.
+- **The LLM with tools does not beat the regression models** on toughness
+  (ESM +0.26) or strain (composition +0.20).
+- **Shown the model predictions, the LLM mostly copies them.**
+  `tools_model` predictions correlate +0.68 to +0.80 with the ESM
+  percentile it was shown (`tools`: -0.31 to +0.34), and are no better than
+  `tools` (paired differences -0.08 to +0.04, CIs span 0) or than ESM
+  alone. Silk plan step 3, as prompted, adds nothing over the regressor.
+- **Taxonomy helps toughness** (+0.12 [+0.01,+0.25] over `seq_only`). The
+  gain is largest pooled (+0.29), the clade signal, but some survives
+  within families (+0.22), consistent with the LLM knowing which genera
+  have tough silk. This is the shortcut a training setup must withhold.
+- **Predictions are compressed and biased.** The coefficient of variation
+  is 0.08 to 0.24 against 0.37 to 0.62 measured, with about 24 distinct
+  strength values over 270 individuals. Strain is overestimated (median 29%
+  vs 18%), as is toughness (0.17 vs 0.11 GJ/m^3).
+- **The LLM uses the sequence-count shortcut anyway.** Its toughness
+  predictions correlate +0.49 to +0.64 with the number of sequences, even
+  though the prompt says the count reflects sequencing depth.
+
+Regenerate: `species_trace_generation.py --run` (resumable; needs
+`OPENAI_API_KEY`), then `--score species_traces.jsonl`.
+
 ## Stage 2/3: real ORPO pairs
 
 `orpo_trace_pool.py` generates K tool-grounded + K tool-withheld
