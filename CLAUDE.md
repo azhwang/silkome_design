@@ -146,7 +146,7 @@ your shell before running anything.
 
 ```bash
 # Regression-check every module (each has a __main__ demo/test)
-for f in grounding_checker orpo_pair_construction staged_grpo_rewards bio_tools trace_generation silk_regressor silk_tool_model fiber_label_eval species_model llm_species_eval; do
+for f in grounding_checker orpo_pair_construction staged_grpo_rewards bio_tools trace_generation silk_regressor silk_tool_model fiber_label_eval species_model llm_species_eval species_trace_generation; do
   python3 $f.py
 done
 
