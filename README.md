@@ -426,6 +426,54 @@ CIs of about +/-0.25. The traces were therefore never a test of
 fiber-level prediction. A real test needs new traces prompted per
 individual, on its MaSp sequences, for all 270 individuals.
 
+### How much signal is there? Benchmark ceiling: `benchmark_ceiling.py`
+
+Every method tops out near partial Spearman +0.2-0.3, and strength / E sit
+at ~0 for all of them. Two API-free diagnostics show this is a **data
+ceiling, not a model ceiling.**
+
+**1. Measurement-noise floor and the group-mean oracle** (446 SSDB dragline
+samples, 393 with all four properties, same source as the 270 linked
+individuals). Fiber-replicate measurement noise (reported SD / mean) is
+already large: strength 0.15, toughness 0.30, E 0.22, strain 0.20. The
+decisive number is the **leave-one-out group-mean oracle** -- predict each
+individual by the mean of the *other* individuals of its species. Because
+an individual's sequences are ~constant within its species, this is the
+most any sequence-based predictor can score at the individual level:
+
+| oracle | strength | toughness | E | strain |
+|---|---|---|---|---|
+| species mean (LOO) | +0.21 | +0.26 | +0.19 | +0.26 |
+| genus mean (LOO) | +0.06 | +0.21 | +0.04 | +0.34 |
+
+So the individual-level ceiling is about +0.2 to +0.26 -- and **ESM-2 ->
+toughness (+0.26) is already at it.** The remaining ~75% of individual
+variance is within-species (measurement + biological) and unpredictable
+from sequence. The between-group share of rank variance confirms where the
+signal lives: species 0.73 (all four), genus 0.35-0.49, but **family only
+0.07-0.09 for strength and E** (0.20-0.26 for toughness and strain). Under
+family-held-out CV a model can only use what generalizes across families,
+and for strength and E there is almost nothing there -- matching the ~0
+results.
+
+**2. Known-biology features, within families vs pooled.** Hand-built
+mechanistic features over each individual's MaSp pool (MaSp2 fraction,
+proline / GPGXX density, poly-alanine run lengths). Pooled across all 270
+individuals they show the textbook signal -- proline / GPGXX / poly-A ->
+toughness +0.21 and strain +0.22-0.28, MaSp2-type -> strain +0.23. But
+**within families that collapses** to +0.1-0.17 (best: proline -> toughness
++0.17), no better than the generic feature sets (tools +0.20, ESM +0.26 on
+toughness). So the known sequence->mechanics relationships are real but
+almost entirely *between clades* -- confounded with phylogeny, which is
+exactly the shortcut family-CV is built to remove.
+
+**Takeaway.** The benchmark's individual-level, family-held-out ceiling is
+~+0.25 for toughness/strain and ~0 for strength/E, and ESM-2 already
+saturates the toughness ceiling. More modeling cannot move strength/E here.
+Raising the ceiling needs either more families (26 families is ~26
+effective units; link the remaining SSDB samples) or species-mean labels
+with replicate averaging, not a better regressor or a cleverer prompt.
+
 ### Per-individual LLM traces: `species_trace_generation.py`
 
 GPT-5.5, one prompt per measured individual (all 270), each giving its MaSp

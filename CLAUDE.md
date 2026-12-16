@@ -117,6 +117,19 @@ Full roadmap (5 stages):
   are consistent but don't track the measurements. No LLM cell clears the
   family-wise null. One sample per prompt can't rank conditions (the swing
   between draws is about 0.15).
+- **Benchmark ceiling (`benchmark_ceiling.py`): the low scores are a DATA
+  ceiling.** Leave-one-out species-mean oracle (the most any
+  sequence-constant-within-species predictor can score at the individual
+  level) is only +0.21 strength / +0.26 toughness / +0.19 E / +0.26 strain
+  -- ESM-2 toughness +0.26 already saturates it. Between-group variance
+  share: species 0.73, genus 0.35-0.49, family 0.07-0.09 (strength, E) /
+  0.20-0.26 (toughness, strain), so under family-CV there is ~nothing to
+  predict for strength and E. Known-biology MaSp features (MaSp2 frac,
+  proline/GPGXX, poly-A runs) carry the textbook signal POOLED (toughness
+  +0.21, strain +0.28) but collapse WITHIN families (+0.1-0.17), i.e. the
+  signal is between-clade (phylogeny), which family-CV removes. Raising the
+  ceiling needs more families or replicate-averaged species labels, not a
+  better model. Table in README.md.
 - **Fixed: `proline_rich_turn` matched poly-Ala; checker ignored
   underscore motif names.** `bio_tools.py` now requires prolines
   (`(?:A?P){3,}A?`, >= 6 residues); `grounding_checker.py` motif terms also
@@ -134,16 +147,16 @@ Full roadmap (5 stages):
 - **No training has been run.** No SFT, ORPO, or GRPO training has been
   executed. Everything above is data/reward pipeline scaffolding.
 
-**Immediate next step:** decide what the LLM is for. Prompted GPT-5.5 has no
-established fiber-level signal (sequence, tools, model hints; family
-folds, replicated). The only signal is the ESM-2 regressor on toughness
-(+0.26). Options: (a) make the benchmark paper's negative result the
-finding (LLM reasoning vs embeddings vs shortcuts, with replication);
-(b) give the LLM a feature that carries signal (e.g. per-feature
-within-family correlations, or ESM predictions with calibration), testing
-any condition with >= 2 samples; (c) train on the dataset (silk plan step
-4) with family-held-out evaluation. The ORPO correctness label and
-grounding audit only make sense once some condition beats the regressor.
+**Immediate next step:** the benchmark's individual-level, family-held-out
+ceiling is ~+0.25 (toughness/strain) and ~0 (strength/E), and ESM-2 already
+saturates toughness (`benchmark_ceiling.py`). So the highest-leverage move
+is to raise the ceiling, not the model: (a) link the remaining SSDB dragline
+samples (446 total vs 270 used) and, where a species has replicates, predict
+replicate-averaged species means to cut label noise -- more families is the
+only thing that lifts family-CV power; (b) otherwise, write up the negative
+benchmark result as the finding (LLM vs embeddings vs shortcuts, with the
+ceiling analysis and replication). Training (ORPO/GRPO) stays blocked: there
+is no headroom above the ESM regressor to train toward.
 
 ## Setup
 
@@ -164,7 +177,7 @@ your shell before running anything.
 
 ```bash
 # Regression-check every module (each has a __main__ demo/test)
-for f in grounding_checker orpo_pair_construction staged_grpo_rewards bio_tools trace_generation silk_regressor silk_tool_model fiber_label_eval species_model llm_species_eval species_trace_generation trace_gain_test; do
+for f in grounding_checker orpo_pair_construction staged_grpo_rewards bio_tools trace_generation silk_regressor silk_tool_model fiber_label_eval species_model llm_species_eval species_trace_generation trace_gain_test benchmark_ceiling; do
   python3 $f.py
 done
 
