@@ -130,6 +130,16 @@ Full roadmap (5 stages):
   signal is between-clade (phylogeny), which family-CV removes. Raising the
   ceiling needs more families or replicate-averaged species labels, not a
   better model. Table in README.md.
+- **Lower-noise species-mean labels (`ssdb_labels.py`): first solid positive
+  result.** Pooling SSDB's extra same-species dragline measurements into
+  species-mean labels (112/270 rows denoised) lifts every toughness/strain
+  cell ~+0.07. Family-held-out CV, family-wise permutation test (null 95th
+  +0.23) now passes FOUR cells: toughness from ESM-2 35M +0.33 (p=0.00),
+  composition +0.26 (p=0.01), tools +0.26 (p=0.01); strain from composition
+  +0.27 (p=0.01). Toughness-from-MaSp-sequence generalizes across held-out
+  families, corroborated by three independent feature families. Strength and
+  E still ~0 (no between-family signal to recover). No new families (still
+  26); genus CV pending. Table in README.md.
 - **Fixed: `proline_rich_turn` matched poly-Ala; checker ignored
   underscore motif names.** `bio_tools.py` now requires prolines
   (`(?:A?P){3,}A?`, >= 6 residues); `grounding_checker.py` motif terms also
@@ -147,16 +157,17 @@ Full roadmap (5 stages):
 - **No training has been run.** No SFT, ORPO, or GRPO training has been
   executed. Everything above is data/reward pipeline scaffolding.
 
-**Immediate next step:** the benchmark's individual-level, family-held-out
-ceiling is ~+0.25 (toughness/strain) and ~0 (strength/E), and ESM-2 already
-saturates toughness (`benchmark_ceiling.py`). So the highest-leverage move
-is to raise the ceiling, not the model: (a) link the remaining SSDB dragline
-samples (446 total vs 270 used) and, where a species has replicates, predict
-replicate-averaged species means to cut label noise -- more families is the
-only thing that lifts family-CV power; (b) otherwise, write up the negative
-benchmark result as the finding (LLM vs embeddings vs shortcuts, with the
-ceiling analysis and replication). Training (ORPO/GRPO) stays blocked: there
-is no headroom above the ESM regressor to train toward.
+**Immediate next step:** there is now a solid positive result -- MaSp
+sequence -> toughness generalizes across held-out families (ESM-2 +0.33,
+composition/tools ~+0.26, all family-wise significant) once labels are
+denoised to SSDB species means (`ssdb_labels.py`). strain (composition
++0.27) is the second signal; strength and E have no between-family signal.
+Next: (a) re-score the LLM traces against the species-mean labels with
+family folds (does any LLM condition reach the +0.26-0.33 regressor bar on
+toughness? -- the ORPO/GRPO stages unlock only if so); (b) optionally run
+ESM-2 650M on species-mean labels; (c) for more families, the only route is
+assembling transcriptomes from SSDB's SRA/TSA links for the ~120 unsequenced
+measured individuals (heavy; out of current scope).
 
 ## Setup
 

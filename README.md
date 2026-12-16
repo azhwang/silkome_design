@@ -474,6 +474,41 @@ Raising the ceiling needs either more families (26 families is ~26
 effective units; link the remaining SSDB samples) or species-mean labels
 with replicate averaging, not a better regressor or a cleverer prompt.
 
+### Lower-noise labels: SSDB species-mean (`ssdb_labels.py`)
+
+The ceiling above is set by individual-level label noise, not the model. The
+HF dataset has one measured individual per row, but SSDB has 446 dragline
+measurements vs the 270 that carry sequences -- including 104 extra samples
+that share a species with a sequenced individual. `ssdb_labels.py` averages
+all SSDB measurements of each individual's species into a lower-noise label
+(112 of 270 rows denoised, up to 7 measurements pooled) and writes a parquet
+species_model.py reads unchanged. This adds no families (still 26) and keeps
+family-grouped CV valid (species nests within family).
+
+Family-held-out CV, **species-mean labels**, within-fold rho [95% CI],
+partial beyond n_seqs; `*` = passes the family-wise permutation test
+(null 95th pct +0.23, 300 permutations over 8 models x 4 targets):
+
+| model | toughness | strain | strength | E |
+|---|---|---|---|---|
+| composition, MaSp | +0.26* [+0.10,+0.37]; +0.22 | +0.27* [+0.14,+0.38]; +0.23 | +0.16 | +0.04 |
+| tools, MaSp | +0.26* [+0.12,+0.38]; +0.23 | +0.15 [+0.04,+0.27] | +0.08 | +0.01 |
+| ESM-2 35M, MaSp | **+0.33*** [+0.19,+0.43]; +0.29 | +0.22 [+0.09,+0.34]; +0.20 | +0.13 | +0.08 |
+
+Denoising lifts every toughness/strain cell by ~+0.07 over the raw-label
+table and turns the one borderline baseline result into **four family-wise
+significant cells**: toughness via ESM (+0.33, p=0.00), composition (+0.26,
+p=0.01) and tools (+0.26, p=0.01), and strain via composition (+0.27,
+p=0.01). So toughness prediction from MaSp sequence generalizes across
+held-out families and is corroborated by three independent feature families
+-- the first solidly-established positive result on this benchmark. Strength
+and Young's modulus stay at ~0, as the between-family variance shares (0.07-
+0.09) predict: no amount of denoising creates signal that is not there.
+
+Build the labels: `ssdb_labels.py --hf <hf.parquet> --ssdb <ssdb.json>
+--level species --out silkome-species-labels.parquet`, then run
+`species_model.py --data-path silkome-species-labels.parquet`.
+
 ### Per-individual LLM traces: `species_trace_generation.py`
 
 GPT-5.5, one prompt per measured individual (all 270), each giving its MaSp
