@@ -36,3 +36,6 @@ llm_species_eval_results*
 species_traces*
 trace_gain_test_results*
 ceiling*.json
+silkome-*-labels.parquet
+sp_labels.parquet
+ge_labels.parquet
