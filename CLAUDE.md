@@ -138,8 +138,9 @@ Full roadmap (5 stages):
   composition +0.26 (p=0.01), tools +0.26 (p=0.01); strain from composition
   +0.27 (p=0.01). Toughness-from-MaSp-sequence generalizes across held-out
   families, corroborated by three independent feature families. Strength and
-  E still ~0 (no between-family signal to recover). No new families (still
-  26); genus CV pending. Table in README.md.
+  E still ~0 (no between-family signal to recover). Genus CV agrees
+  (toughness/strain partial beyond n_seqs +0.10-0.25, ESM highest). No new
+  families (still 26). Table in README.md.
 - **Fixed: `proline_rich_turn` matched poly-Ala; checker ignored
   underscore motif names.** `bio_tools.py` now requires prolines
   (`(?:A?P){3,}A?`, >= 6 residues); `grounding_checker.py` motif terms also

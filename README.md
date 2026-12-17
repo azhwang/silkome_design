@@ -505,6 +505,13 @@ held-out families and is corroborated by three independent feature families
 and Young's modulus stay at ~0, as the between-family variance shares (0.07-
 0.09) predict: no amount of denoising creates signal that is not there.
 
+Genus-held-out CV (species-mean labels) agrees: raw rho rises to toughness
+~+0.34 and strain ~+0.39 across ESM / composition / tools, but part of that
+is the sequence-count clade shortcut, which is itself genus-wise significant;
+partial beyond n_seqs is toughness +0.10-0.17 and strain +0.15-0.25 (ESM-2
+highest, +0.17 / +0.25). The family-held-out numbers above are the clean,
+shortcut-free version.
+
 Build the labels: `ssdb_labels.py --hf <hf.parquet> --ssdb <ssdb.json>
 --level species --out silkome-species-labels.parquet`, then run
 `species_model.py --data-path silkome-species-labels.parquet`.
