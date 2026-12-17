@@ -600,6 +600,32 @@ condition effect.
 Regenerate: `species_trace_generation.py --run` (resumable; needs
 `OPENAI_API_KEY`), then `--score species_traces.jsonl`.
 
+### LLM traces vs the denoised benchmark: still below the regressor
+
+Re-scoring the per-individual traces against the species-mean labels (the
+stronger benchmark) does not change the verdict. Family folds, with
+seq_only/tools as the 2-sample average (the fair, noise-reduced LLM view):
+
+| predictor | toughness | strain |
+|---|---|---|
+| LLM seq_only (2 samples) | +0.15 [+0.01,+0.27]; partial +0.11 | +0.08; partial +0.05 |
+| LLM tools (2 samples) | +0.12 [-0.02,+0.23]; partial +0.06 | +0.11; partial +0.05 |
+| LLM tools_model (1 sample) | +0.20 [+0.05,+0.33]; partial +0.14 | +0.20; partial +0.15 |
+| LLM taxonomy (1 sample, probe) | +0.21 [+0.08,+0.32]; partial +0.17 | +0.16 |
+| **species_model ESM-2 35M** | **+0.33 [+0.18,+0.43]; partial +0.29** | +0.22; partial +0.19 |
+
+Every LLM condition sits well below the ESM regressor on toughness (+0.33),
+and the single-sample conditions that look closest (tools_model +0.20,
+taxonomy +0.21) are the ones a second sample would most deflate -- the
+2-sample tools average is only +0.12. Denoising the labels lifted the
+regressor (+0.26 -> +0.33) but not the LLM, because the LLM's predictions
+are unchanged; only the target got cleaner. **So no LLM condition reaches
+the regressor bar even on the benchmark where a real signal now exists.**
+The ORPO/GRPO training stages stay unjustified: there is no configuration in
+which GPT-5.5's reasoning yields fiber predictions competitive with a plain
+ridge regressor on ESM-2 embeddings, so there is nothing above the regressor
+to train the reasoning toward.
+
 ## Stage 2/3: real ORPO pairs
 
 `orpo_trace_pool.py` generates K tool-grounded + K tool-withheld

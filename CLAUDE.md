@@ -141,6 +141,15 @@ Full roadmap (5 stages):
   E still ~0 (no between-family signal to recover). Genus CV agrees
   (toughness/strain partial beyond n_seqs +0.10-0.25, ESM highest). No new
   families (still 26). Table in README.md.
+- **LLM traces re-scored vs species-mean labels (`species_trace_generation.py
+  --score`): still below the regressor.** On the denoised benchmark, family
+  folds: LLM tools toughness +0.12 (2-sample avg, partial +0.06), seq_only
+  +0.15, tools_model/taxonomy +0.20-0.21 (1 sample) -- all well under ESM-2
+  +0.33 (partial +0.29). Denoising lifted the regressor (+0.26->+0.33) but
+  not the LLM (predictions unchanged, only the target got cleaner). No LLM
+  condition reaches the regressor bar on the benchmark where real signal now
+  exists, so ORPO/GRPO stay unjustified (nothing above the regressor to
+  train toward). Table in README.md.
 - **Fixed: `proline_rich_turn` matched poly-Ala; checker ignored
   underscore motif names.** `bio_tools.py` now requires prolines
   (`(?:A?P){3,}A?`, >= 6 residues); `grounding_checker.py` motif terms also
@@ -158,17 +167,19 @@ Full roadmap (5 stages):
 - **No training has been run.** No SFT, ORPO, or GRPO training has been
   executed. Everything above is data/reward pipeline scaffolding.
 
-**Immediate next step:** there is now a solid positive result -- MaSp
-sequence -> toughness generalizes across held-out families (ESM-2 +0.33,
-composition/tools ~+0.26, all family-wise significant) once labels are
-denoised to SSDB species means (`ssdb_labels.py`). strain (composition
-+0.27) is the second signal; strength and E have no between-family signal.
-Next: (a) re-score the LLM traces against the species-mean labels with
-family folds (does any LLM condition reach the +0.26-0.33 regressor bar on
-toughness? -- the ORPO/GRPO stages unlock only if so); (b) optionally run
-ESM-2 650M on species-mean labels; (c) for more families, the only route is
-assembling transcriptomes from SSDB's SRA/TSA links for the ~120 unsequenced
-measured individuals (heavy; out of current scope).
+**Immediate next step:** two findings now stand. (1) POSITIVE: MaSp
+sequence -> toughness generalizes across held-out families once labels are
+denoised to SSDB species means -- ESM-2 +0.33, composition/tools ~+0.26, all
+family-wise significant (`ssdb_labels.py` + `species_model.py`); strain
+(composition +0.27) is second; strength and E have no between-family signal.
+(2) NEGATIVE: no GPT-5.5 trace condition reaches that regressor bar
+(`species_trace_generation.py --score` vs species-mean labels: LLM toughness
+<= ~+0.20 vs ESM +0.33), so ORPO/GRPO remain unjustified. The natural
+deliverable is the benchmark paper: embeddings vs tools vs composition vs
+LLM reasoning vs the n_seqs/taxonomy shortcuts, under family-held-out CV with
+the ceiling analysis and the species-mean denoising. Optional before writing:
+ESM-2 650M on species-mean labels (does the toughness signal strengthen?);
+for more families, assemble transcriptomes from SSDB SRA/TSA (heavy).
 
 ## Setup
 
