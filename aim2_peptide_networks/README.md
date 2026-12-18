@@ -361,6 +361,129 @@ available; modulus is not.** Three independent datasets now cover the chain's
 upper branch and its morphology node, and none carries the mechanical
 property Aim 2 is actually about.
 
+## Testing the one route that looked open (`mechanics_extraction.py`)
+
+The PeptideMiner authors' Zenodo record also carries their GPT fine-tuning
+corpus: `trainset.jsonl` + `testset.jsonl`, **75 excerpts of real source
+papers**, each paired with the authors' own hand-checked extraction. Their
+schema has 13 fields covering phase and conditions and **no mechanical field
+at all** — yet the excerpt text says "modulus" 41 times, "storage modulus" 11
+and "rheolog" 37. That looked like the missing corpus sitting in literature
+someone had already mined, needing only a wider extraction schema.
+
+`mechanics_extraction.py` tests that proposition instead of assuming it. It is
+a dependency-free rule-based extractor (property type, value, unit → Pa,
+co-located conditions) plus a yield audit. A hit counts as **attachable** only
+with all four of: a named property type, an absolute value with a unit, a
+value belonging to one system rather than a quoted literature range, and a
+peptide concentration — without which `dataset_schema` treats the record as
+uncomparable, since a hydrogel's modulus moves orders of magnitude with
+concentration.
+
+### Finding 10 — 71 mechanics mentions, zero usable records
+
+```
+excerpts                        : 75
+  with a mechanics mention      : 25  (33.3%)
+  yielding an attachable record :  0  ( 0.0%)
+mechanics mentions (hits)       : 71
+  attachable                    :  0
+
+hits by what the value is          why hits are not attachable
+  qualitative            54          no absolute value (qualitative)   54
+  absolute                6          no concentration in window        45
+  ratio_only              5          property type not identified      11
+  non_point_value         3          no absolute value (ratio_only)     5
+  instrument_setting      1          concentration is a co-solute       2
+  suspect_ocr_exponent    1
+  range                   1
+
+VERDICT: NO-GO
+```
+
+**Zero attachable records from 75 papers** — so the mentions-per-record ratio
+is not large, it is undefined. 33% of excerpts discuss mechanics;
+none yields a usable `(sequence, modulus, conditions)` triple. The binding
+failure is not the modulus value — six absolute values are recoverable — it is
+that the *conditions* are not in the same excerpt. These are excerpts, so the
+methods paragraph carrying the concentration is usually not adjacent to the
+results prose carrying the number. Widening the condition window from 400 to
+3,000 characters moved the count from 1 to 2, then the species guard below
+removed both: this is not a window-size problem.
+
+This is Finding 2 of the silk work (C.6) in a new place: **the aggregate that
+was easy to measure — mention frequency — pointed the opposite way from the
+quantity that matters.** 41 mentions of "modulus" read as a rich seam; the
+attachable count is zero.
+
+### Finding 11 — the traps only visible by reading the hits by hand
+
+The first version of the extractor reported **one** attachable record and a
+MARGINAL verdict. Reading all ten absolute-value hits individually — the
+practice the silk grounding checker had to learn — showed the single success
+was wrong and a second was nearly wrong:
+
+- **The one "success" measured the wrong variable.** "the hydrogel formed at
+  30 mM Cu²⁺ has an average loss modulus value of 1.5 kPa" — 30 mM is the
+  *copper* concentration, not the peptide's. It passed every structural check
+  while describing a different quantity. `concentration_species_is_peptide()`
+  now rejects a concentration whose own clause names a metal ion, salt or
+  buffer; trigger-indexed gels make this the normal phrasing, not an edge case.
+- **An instrument setting nearly became a measurement.** "frequency sweeps were
+  recorded using a controlled stress of 2.00 Pa" is a rheometer knob. It is the
+  *most* harvestable kind of false positive, because it sits in the methods
+  paragraph surrounded by exactly the real conditions an extractor is looking
+  for. Only the property type being unidentifiable saved it — luck, not design.
+- **Bounds and time courses are not point measurements.** "up to 29 kPa",
+  "reached 50 kPa and beyond as self-assembly proceeded", and a storage modulus
+  that "increases from 697 Pa … to 146 kPa for a sample aged for 20 h" are three
+  different non-answers to "what is this peptide's modulus".
+- **A yield stress was labelled a modulus.** "the gel-to-sol transition was
+  observed at 50 Pa" is a different physical quantity in the same units.
+
+Each now has a named value kind (`instrument_setting`, `non_point_value`,
+`yield_stress`) and a pinned regression test. The fixes took the verdict from
+MARGINAL to NO-GO — i.e. **hand-reading the hits reversed the conclusion**,
+which is the entire argument of C.6 restated.
+
+### Finding 12 — OCR destroys the notation that carries the signal
+
+In this corpus the prime characters are the *minority* rendering:
+
+| token | count | |
+|---|---|---|
+| `G0` (OCR) | 32 | storage modulus |
+| `G′` (true prime) | 15 | storage modulus |
+| `G″` (true prime) | 12 | loss modulus |
+| `G00` (OCR) | 10 | loss modulus |
+
+**18 of 71 hits are found only via the `G0`/`G00` spellings.** An extractor
+keyed on `G′`/`G″` — the obvious choice — silently drops a quarter of the
+mechanics mentions, with no error and no warning.
+
+Two consequences are built in. The module *reports* the ratio
+(`prime_ocr_candidates()`) rather than rewriting the text, because `ΔG0` is a
+standard free energy and a blanket rewrite converts thermodynamics into
+rheology — there is a guard and a test for exactly that. And flattened
+superscripts are refused rather than parsed: "10³–10⁶ Pa" OCRs as "103–106 Pa",
+which reads as a plausible 103–106 Pa range and is wrong by four orders of
+magnitude. `suspect_ocr_exponent` declines to guess, on the principle that a
+dropped record costs less than a silent four-decade error in a training label.
+
+### What this changes about the plan
+
+Extending the PeptideMiner schema to mechanics is **not** the cheap route it
+appeared to be, and the reason is specific and useful: the information is not
+missing from the *papers*, it is missing from the *excerpts*. A real mining run
+would need full texts — methods section included, so conditions and results can
+be joined — not the excerpt windows that were sufficient for phase extraction.
+That is a materially larger undertaking than widening a field list, and it is
+worth knowing before committing to it rather than after.
+
+The 16 absolute pressure tokens across 75 papers (8 `Pa`, 7 `kPa`, 1 `mPa`)
+also calibrate what full-text mining could yield: even with perfect condition
+joining, a few hundred records implies a corpus of order a thousand papers.
+
 ## What is deliberately *not* here
 
 - **No embedding baseline implementation.** It needs a model this repo does not
@@ -376,11 +499,17 @@ property Aim 2 is actually about.
 
 ## Next steps, in order
 
-1. **Compile the corpus and run the audit.** Published gelation outcomes plus
-   the corresponding rheology, largely in supplementary materials — the
-   proposal's reference list points at Li 2019 (PNAS), Xu 2023 (Nat Commun) and
-   Simpson 2025 (Adv Mater) as the starting points. Run
-   `heterogeneity_report()` and get a go / marginal / no-go verdict. If marginal,
+1. **Get modulus data — now known to require full texts, not excerpts.**
+   `mechanics_extraction.py` establishes that excerpt-level mining yields zero
+   usable records (Finding 10), because conditions and results sit in different
+   parts of a paper. The remaining routes, in rough order of cost: (a) reach
+   Simpson 2025 / Montazeri / Leeds 10.5518/975 through a network path this
+   session does not have, or ask the authors; (b) request
+   `lamm-mit/PeptideModulus` from the Buehler group, since arXiv:2505.08850
+   cites a repository that was never made public; (c) run full-text extraction
+   over open-access rheology papers, reusing this module's extractor and its
+   four attachability requirements, which are the part that transfers. Then run
+   `heterogeneity_report()` for the go / marginal / no-go verdict. If marginal,
    the proposal's first alternative (narrow to one peptide family with
    consistent measurement conditions, and state the reduced generality) applies.
 2. **Fix the identity threshold and freeze the split** before any modelling,

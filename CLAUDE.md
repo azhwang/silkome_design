@@ -60,7 +60,7 @@ Full roadmap (5 stages):
 - **Thesis Aim 2 (self-assembling peptide networks): STARTED.**
   `aim2_peptide_networks/` holds the evaluation floor and dataset
   feasibility check — see that directory's README. Three dependency-free
-  modules, all self-checking: `dataset_schema.py` (canonical records with
+    modules build the floor, all self-checking: `dataset_schema.py` (canonical records with
   mandatory measurement conditions + a heterogeneity audit that returns a
   go/marginal/no-go verdict on holdout feasibility), `identity_holdout.py`
   (identity-based partition with a verified no-leakage guarantee), and
@@ -120,9 +120,11 @@ Full roadmap (5 stages):
   Also: `protocol_escalation_report()` reports precision 0.272 here and
   does NOT flag concentration, versus 1.000 on Xu - it separates a genuine
   experimental variable from a label proxy without being told which is which.
-  **STILL NO MODULUS DATA ANYWHERE.** Three experimental/simulated corpora
-  now cover the chain's gelation and morphology nodes; none carries a
-  mechanical property. Specific dead ends, so they are not re-chased:
+  **STILL NO MODULUS DATA ANYWHERE, and excerpt mining will not supply
+  it** (see `mechanics_extraction.py` and the paragraph below). Three
+  experimental/simulated corpora now cover the chain's gelation and
+  morphology nodes; none carries a mechanical property. Specific dead
+  ends, so they are not re-chased:
   Simpson et al. 2025 (doi 10.1002/adma.202415031, the proposal's ref 18,
   the most on-point paper) is open access on PMC but PMC CAPTCHAs automated
   requests and Wiley is off the allowlist; the Buehler group's
@@ -135,21 +137,47 @@ Full roadmap (5 stages):
   paper, not the modulus one - its `phase_data_clean.csv` is MD5-identical
   (3c02db78...) to the copy already in `data/`, and Zenodo carries no
   record for the modulus work. Do not re-fetch it.
-  **But a concrete route to modulus data was found there.** That record's
-  `trainset.jsonl` / `testset.jsonl` are the GPT fine-tuning corpus: 75
-  excerpts of real source papers. Their extraction schema targets phase
-  and conditions ONLY - it has no mechanical fields - yet the excerpt text
-  mentions "modulus" 41 times, "storage modulus" 11 and "rheolog" 62,
-  often with exactly the protocol fields `dataset_schema.py` marks
-  mandatory (e.g. "frequency sweep ... 0.8% w/v ... strain constant at
-  0.1% ... 6-100 rad/s"). So the modulus data is present in the literature
-  these authors already mined and was simply not among the extraction
-  targets. Extending that extraction schema to mechanics is a well-defined
-  path to the missing corpus - and is itself the kind of tool-grounded
-  extraction task Aim 2's agent is meant to perform. Caveat seen in the
-  excerpts: some papers report only G'/G'' *ratios* ("exceeds by a factor
-  of 12") rather than absolute Pa, which is precisely the heterogeneity
-  `heterogeneity_report()` exists to quantify.
+  **That route was then tested, and it is CLOSED at the excerpt level.**
+  That record's `trainset.jsonl` / `testset.jsonl` are the GPT fine-tuning
+  corpus: 75 excerpts of real source papers whose extraction schema targets
+  phase and conditions ONLY, while the text mentions "modulus" 41 times and
+  "rheolog" 37. `mechanics_extraction.py` tests whether that gap is
+  harvestable: a dependency-free extractor (property type, value, unit ->
+  Pa, co-located conditions) plus a yield audit, where a hit counts as
+  *attachable* only with a named property type, an absolute unit-bearing
+  value, a single-system (not literature-range) value, and a peptide
+  concentration. Result: 25 of 75 excerpts mention mechanics and **0 yield
+  an attachable record** (71 hits, 6 absolute values). The binding failure
+  is not the value but the conditions - these are excerpts, so the methods
+  paragraph is usually not adjacent to the results prose. Widening the
+  condition window 400 -> 3,000 chars moved the count 1 -> 2 only, so it is
+  not a window-size problem. Full texts are needed, which is materially
+  more work than widening a field list. The 16 absolute pressure tokens
+  across 75 papers (8 Pa, 7 kPa, 1 mPa) calibrate the ceiling: a few
+  hundred records implies a corpus of order 1,000 papers.
+  **Three extraction traps, found only by hand-reading the hits.** The
+  first version reported 1 attachable record and a MARGINAL verdict;
+  reading all ten absolute-value hits individually reversed it to 0 and
+  NO-GO - C.6 restated in a new place. (a) The single "success" read
+  "30 mM Cu2+" as the peptide concentration when it is the *copper*
+  concentration: it passed every structural check while describing the
+  wrong variable. (b) "frequency sweeps were recorded using a controlled
+  stress of 2.00 Pa" is a rheometer setting, and is the most harvestable
+  false positive precisely because it sits in the methods paragraph
+  surrounded by the real conditions an extractor looks for. (c) Bounds and
+  time courses ("up to 29 kPa"; 697 Pa -> 146 kPa after 20 h aging) are not
+  point measurements. Each now has a named value kind and a pinned
+  regression test. Also: a yield stress ("gel-to-sol transition was
+  observed at 50 Pa") is a different physical quantity in the same units.
+  **OCR destroys the notation that carries the signal.** `G0` occurs 32
+  times against 15 for a true `G'`, and `G00` 10 against 12 for `G''`; 18
+  of 71 hits are reachable *only* via the zero-OCR spellings, so keying on
+  the prime characters - the obvious choice - silently drops a quarter of
+  the mentions. The module reports the ratio rather than rewriting the
+  text, because `dG0` is a standard free energy (guarded and tested).
+  Flattened superscripts are refused, not parsed: "10^3-10^6 Pa" OCRs to
+  "103-106 Pa", which reads as a plausible range and is wrong by four
+  orders of magnitude.
 - **No training has been run.** No SFT, ORPO, or GRPO training has been
   executed. Everything above is data/reward pipeline scaffolding.
 
@@ -160,15 +188,22 @@ which the original pipeline in this repo serves). The agent/tooling layer
 (`bio_tools.py`, `grounding_checker.py`, `trace_generation.py`) is shared
 across Aims 2 and 3 — extend it in place rather than forking it per aim.
 
-**Immediate next step (Aim 2):** compile the experimental peptide gelation +
-rheology corpus and run `heterogeneity_report()` on it. That returns a
-go/no-go on the aim's own stated top risk (data too sparse or heterogeneous
-to support a holdout) and is a prerequisite for everything downstream of it.
-The AP work above covers link 2 only and does not substitute for it. Known
-leads not yet reachable from this session's network: PMC
-(`pmc.ncbi.nlm.nih.gov`), Springer supplementary
-(`static-content.springer.com`) and Zenodo are blocked; `arxiv.org`,
-`figshare.com`, `pubs.rsc.org` and `raw.githubusercontent.com` are allowed.
+**Immediate next step (Aim 2):** get modulus data, which
+`mechanics_extraction.py` has now shown cannot come from excerpt-level
+mining. Remaining routes in rough order of cost: (a) reach Simpson 2025,
+Montazeri, or Leeds 10.5518/975 through a network path this session lacks,
+or ask the authors; (b) request `lamm-mit/PeptideModulus` from the Buehler
+group - arXiv:2505.08850 cites a repo that was never made public; (c) run
+full-text extraction over open-access rheology papers, reusing
+`mechanics_extraction.py`'s extractor and its four attachability
+requirements, which are the part that transfers. Then run
+`heterogeneity_report()` for the go/marginal/no-go verdict on the aim's own
+stated top risk. The AP work covers link 2 only and does not substitute for
+it. Network note, corrected by use: Springer supplementary
+(`static-content.springer.com`) and `zenodo.org` ARE reachable from this
+session (both were fetched successfully); PMC (`pmc.ncbi.nlm.nih.gov`)
+serves a CAPTCHA to automated requests, and the Wiley and Leeds hosts are
+off-allowlist.
 
 **Immediate next step (Aim 3 / silk pipeline):** before scaling `orpo_trace_pool.py` further, make
 the traces predictive and fix the correctness label (see the baseline check
@@ -199,6 +234,16 @@ your shell before running anything.
 # Regression-check every module (each has a __main__ demo/test)
 for f in grounding_checker orpo_pair_construction staged_grpo_rewards bio_tools trace_generation; do
   python3 $f.py
+done
+
+# Same for Aim 2. These read third-party data files (gitignored); each module
+# prints the exact curl command if its corpus is missing. Run with -I because
+# the data lives in data/ and an interpreter would otherwise import from the
+# current directory.
+cd aim2_peptide_networks
+for f in dataset_schema identity_holdout baselines ap_dataset ap_model \
+         xu2023_gelation peptideminer_phases mechanics_extraction; do
+  python3 -I $f.py
 done
 
 # Test the pilot batch driver without a dataset file or API key
