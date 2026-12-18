@@ -130,7 +130,8 @@ Full roadmap (5 stages):
   requests and Wiley is off the allowlist; the Buehler group's
   arXiv:2505.08850 computes Young's modulus for all 400 dipeptides and all
   8,000 tripeptides but its cited repo `lamm-mit/PeptideModulus` 404s on
-  every branch; Leeds 10.5518/975 and Montazeri et al. are on blocked
+  every branch (re-checked via `add_repo` on 2026-12-18: still not found,
+  so it was never made public - ask the authors rather than re-probing); Leeds 10.5518/975 and Montazeri et al. are on blocked
   hosts; Zenodo/figshare searches return only single-system studies.
   Getting modulus data is now the binding constraint on Aim 2.
   Checked and ruled out: Zenodo record 14791268 is the *PeptideMiner*
