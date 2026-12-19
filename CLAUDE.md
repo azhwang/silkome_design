@@ -137,7 +137,9 @@ Full roadmap (5 stages):
   +0.23) now passes FOUR cells: toughness from ESM-2 35M +0.33 (p=0.00),
   composition +0.26 (p=0.01), tools +0.26 (p=0.01); strain from composition
   +0.27 (p=0.01). Toughness-from-MaSp-sequence generalizes across held-out
-  families, corroborated by three independent feature families. Strength and
+  families, corroborated by three independent feature families; ESM-2 650M does not
+  beat 35M (toughness +0.28 family / +0.36 genus), so robust to embedding
+  size but not strengthened by it. Strength and
   E still ~0 (no between-family signal to recover). Genus CV agrees
   (toughness/strain partial beyond n_seqs +0.10-0.25, ESM highest). No new
   families (still 26). Table in README.md.
@@ -177,9 +179,9 @@ family-wise significant (`ssdb_labels.py` + `species_model.py`); strain
 <= ~+0.20 vs ESM +0.33), so ORPO/GRPO remain unjustified. The natural
 deliverable is the benchmark paper: embeddings vs tools vs composition vs
 LLM reasoning vs the n_seqs/taxonomy shortcuts, under family-held-out CV with
-the ceiling analysis and the species-mean denoising. Optional before writing:
-ESM-2 650M on species-mean labels (does the toughness signal strengthen?);
-for more families, assemble transcriptomes from SSDB SRA/TSA (heavy).
+the ceiling analysis and the species-mean denoising. ESM-2 650M on species-mean labels: RUN -- does not beat 35M (toughness
++0.28 vs +0.33), so no gain from embedding size. For more families, the only
+route is assembling transcriptomes from SSDB SRA/TSA (heavy; out of scope).
 
 ## Setup
 

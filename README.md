@@ -494,6 +494,7 @@ partial beyond n_seqs; `*` = passes the family-wise permutation test
 | composition, MaSp | +0.26* [+0.10,+0.37]; +0.22 | +0.27* [+0.14,+0.38]; +0.23 | +0.16 | +0.04 |
 | tools, MaSp | +0.26* [+0.12,+0.38]; +0.23 | +0.15 [+0.04,+0.27] | +0.08 | +0.01 |
 | ESM-2 35M, MaSp | **+0.33*** [+0.19,+0.43]; +0.29 | +0.22 [+0.09,+0.34]; +0.20 | +0.13 | +0.08 |
+| ESM-2 650M, MaSp | +0.28* [+0.14,+0.38]; +0.25 | +0.22 [+0.09,+0.34]; +0.20 | +0.14 | +0.09 |
 
 Denoising lifts every toughness/strain cell by ~+0.07 over the raw-label
 table and turns the one borderline baseline result into **four family-wise
@@ -501,7 +502,7 @@ significant cells**: toughness via ESM (+0.33, p=0.00), composition (+0.26,
 p=0.01) and tools (+0.26, p=0.01), and strain via composition (+0.27,
 p=0.01). So toughness prediction from MaSp sequence generalizes across
 held-out families and is corroborated by three independent feature families
--- the first solidly-established positive result on this benchmark. Strength
+-- the first solidly-established positive result on this benchmark. **ESM-2 650M does not beat 35M** (toughness +0.28 vs +0.33 family CV; +0.36 vs +0.35 genus CV), so the signal is robust to embedding size but not strengthened by it -- 35M stays the best single predictor. Strength
 and Young's modulus stay at ~0, as the between-family variance shares (0.07-
 0.09) predict: no amount of denoising creates signal that is not there.
 
