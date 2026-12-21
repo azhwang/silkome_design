@@ -16,8 +16,8 @@ major ampullate spidroin (MaSp) sequences in a spider's silk-gland transcriptome
 evaluation that controls for phylogeny. Using 270 measured individuals from the Spider
 Silkome Database (SSDB) linked to assembled sequences, with **whole taxonomic families held
 out** in cross-validation, we find: (1) the *number* of sequences recovered per individual
-is a clade-level shortcut that predicts toughness and strain at ρ ≈ +0.3 pooled but ≈ 0
-within families; (2) a leave-one-out species-mean oracle caps individual-level rank
+is a clade-level shortcut that predicts toughness and strain at ρ ≈ +0.4 pooled but drops to
+a family-average +0.07 (inconsistent in sign) once whole families are held out; (2) a leave-one-out species-mean oracle caps individual-level rank
 correlation at ρ ≈ +0.25, i.e. most variance is within-species and not predictable from
 sequence; (3) after denoising labels to **species-mean** values (pooling SSDB's extra
 same-species measurements), **MaSp sequence predicts toughness across held-out families**,
@@ -141,14 +141,23 @@ clade/memorization probe). No prompt contains a label.
 
 ## 5. Result 1 — the sequence-count shortcut
 
-Under individual- or genus-grouped CV, **log n_seqs alone** predicts toughness (+0.31) and
-strain (+0.30), and clears a genus-wise null. The effect is **entirely between families**:
-within each family with ≥ 8 individuals, ρ(n_seqs, toughness) averages +0.02 and
-ρ(n_seqs, strain) +0.00. Orb-weavers (Araneidae; 134/270 of the raw set) have ~20 sequences
-per individual and tougher, more extensible draglines; jumping spiders (Salticidae) have ~3
-and the weakest. This is the shortcut the family-held-out protocol and the partial-ρ columns
-are designed to neutralize, and it is why pooled or genus-CV numbers must not be read as
-sequence→mechanics signal.
+**log n_seqs alone** — the number of sequences recovered per individual — predicts toughness
+and strain, and that predictive power is almost entirely *between* clades. Decomposing the
+rank correlation by grouping level (species-mean labels):
+
+| ρ(n_seqs, ·) | pooled | within-fold, genus CV | within-fold, family CV | within-family average |
+|---|---|---|---|---|
+| toughness | +0.39 | +0.37\* | +0.16 | **+0.07** |
+| strain | +0.40 | +0.36\* | +0.16 | **+0.07** |
+
+(`*` genus-wise significant, p = 0.003.) The pooled +0.39 collapses to a family-average +0.07
+once whole families are held out, and that residual has no consistent sign across the six
+largest families (toughness ranges −0.24 in Pisauridae to +0.36 in Thomisidae). Orb-weavers
+(Araneidae; 134/270 of the raw set) have ~20 sequences per individual and tougher, more
+extensible draglines; jumping spiders (Salticidae) have ~3 and the weakest. So n_seqs is a
+**clade label in disguise**: it is the shortcut the family-held-out protocol and the partial-ρ
+columns are designed to neutralize, and it is why pooled or genus-CV numbers must not be read
+as sequence→mechanics signal.
 
 ---
 
@@ -187,11 +196,24 @@ species means (§2.2). And **for strength and E only 7–9% of variance is at th
 level**, so family-held-out CV leaves almost nothing to predict there — matching the ≈ 0
 results for those two properties throughout.
 
-**Known biology is between-clade.** Hand-built mechanistic features (MaSp2 fraction, proline
-/ GPGXX density, poly-alanine run lengths) show the textbook signal *pooled* (GPGXX →
-toughness +0.21, → strain +0.28; MaSp2-fraction → strain +0.23) but **collapse within
-families** (+0.10 to +0.17), i.e. the sequence→mechanics relationship lives between clades
-and is confounded with phylogeny — exactly what family-CV removes.
+**Known biology is between-clade.** Hand-built mechanistic features — MaSp2 fraction, proline
+and GPGXX density, poly-alanine run lengths — show the textbook signal *pooled* but lose most
+of it *within* families (ρ with each property, pooled → within-family across the 6 largest
+families; n = 230):
+
+| feature | toughness (pooled / within) | strain (pooled / within) |
+|---|---|---|
+| MaSp2 fraction | +0.20 / −0.11 | +0.23 / −0.12 |
+| proline fraction | +0.18 / +0.17 | +0.22 / +0.10 |
+| GPGXX per 100 | +0.21 / +0.08 | +0.28 / +0.04 |
+| poly-Ala run (mean) | +0.21 / +0.16 | +0.22 / +0.10 |
+| poly-Ala run (max) | +0.19 / +0.16 | +0.15 / +0.12 |
+
+The textbook toughness/extensibility drivers (MaSp2/proline/GPGXX elastic motifs, poly-Ala
+crystalline blocks) are real but **largely between-clade**: the sequence→mechanics relationship
+is confounded with phylogeny, which is exactly what family-held-out CV removes. Note MaSp2
+fraction even flips sign within families — pooled it tracks the orb-weaver clade, not a
+within-clade mechanism.
 
 ---
 
@@ -228,9 +250,21 @@ n_seqs after the semicolon; `*` = passes the family-wise permutation test (null 
 - **Denoising mattered.** On the raw single-individual labels the same cells were ~+0.07
   lower and only ESM-2 35M → toughness was (barely) family-wise significant (p = 0.02; 650M
   p = 0.06). Pooling SSDB's same-species measurements into species-mean labels is what turned
-  one borderline cell into four significant ones. Genus CV agrees (toughness/strain partial
-  beyond n_seqs +0.10–0.25, ESM highest), with the raw genus-CV correlations inflated by the
-  n_seqs shortcut.
+  one borderline cell into four significant ones.
+- **Genus CV agrees.** Holding out whole *genera* (a weaker shortcut control than families)
+  gives the same ranking. Partial Spearman beyond n_seqs, species-mean labels, genus-held-out
+  CV (raw ρ in parentheses — inflated because n_seqs is itself genus-wise significant here,
+  ρ ≈ +0.37):
+
+  | model (MaSp) | toughness | strain |
+  |---|---|---|
+  | composition | +0.10 (+0.34) | +0.21 (+0.40) |
+  | tools | +0.12 (+0.33) | +0.15 (+0.36) |
+  | ESM-2 35M | +0.17 (+0.35) | +0.25 (+0.39) |
+
+  ESM is highest on both, and strain shows more partial signal under genus CV than under
+  family CV — consistent with strain's larger genus-level (0.49) than family-level (0.26)
+  variance share in §6.
 
 ---
 
