@@ -45,3 +45,4 @@ ge_labels.parquet
 *.toc
 *.out
 BENCHMARK.log
+calibration_pilot_traces*
