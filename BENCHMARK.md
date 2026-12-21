@@ -3,7 +3,8 @@
 **Working draft.** This is an internal write-up of the benchmark results produced in
 this repository, not a submitted manuscript. Every number here is reproducible from the
 scripts named in [§8](#8-reproducibility); commands are in `README.md` and `CLAUDE.md`.
-Figures are not yet made (the tables stand in for them).
+Figures (`figures/`) are generated from the committed result JSONs by
+`python3 make_figures.py` and are embedded alongside the tables they summarize.
 
 ---
 
@@ -155,6 +156,11 @@ sequence→mechanics signal.
 
 From `benchmark_ceiling.py`, on the 393 SSDB samples with all four properties.
 
+![Data ceiling: leave-one-out group-mean oracle correlation (left) and the
+between-group share of rank variance at species / genus / family level (right).
+The family-level share is below 0.10 for strength and E — almost nothing is left
+to predict once a whole family is held out.](figures/fig2_data_ceiling.png)
+
 **Measurement noise** (reported fiber-replicate SD / mean, median over individuals):
 strength 0.15, toughness 0.30, E 0.22, strain 0.20.
 
@@ -191,6 +197,12 @@ and is confounded with phylogeny — exactly what family-CV removes.
 
 ## 7. Result 3 — regressors on species-mean labels (the main benchmark)
 
+![Regressor benchmark: within-fold Spearman per model × target under
+family-held-out CV on species-mean labels, with bootstrap 95% CIs. The dashed
+line is the family-wise permutation 95th-percentile null (+0.23); ★ marks cells
+that pass the permutation test. Grey bars are the n_seqs shortcut controls;
+orange is ESM-2 35M.](figures/fig1_regressor_benchmark.png)
+
 Family-held-out CV, species-mean labels, within-fold Spearman [95% CI]; partial beyond
 n_seqs after the semicolon; `*` = passes the family-wise permutation test (null 95th pct
 +0.23; 300 permutations over 8 models × 4 targets).
@@ -226,6 +238,12 @@ n_seqs after the semicolon; `*` = passes the family-wise permutation test (null 
 
 From `species_trace_generation.py` (generation) and `trace_gain_test.py` / `--score`
 (analysis). All family-held-out CV.
+
+![LLM reasoning vs the regressor on the two signal-bearing targets, species-mean
+labels, family-held-out CV. No LLM condition (top four bars) reaches ESM-2 35M or
+the composition/tools regressors (bottom three); the dashed line is the +0.23
+family-wise null. taxonomy is a clade/memorization probe, not a sequence→mechanics
+method.](figures/fig3_llm_vs_regressor.png)
 
 - **From raw sequence the LLM predicts nothing** (all four properties ≈ 0).
 - **A tool-driven gain appears but does not replicate.** In a first sample, `tools` reached
@@ -327,7 +345,15 @@ python3 species_trace_generation.py --score species_traces.jsonl \
 # LLM replication / gain test
 python3 species_trace_generation.py --run --sample 1 --conditions seq_only tools
 python3 trace_gain_test.py species_traces.jsonl species_traces_rep1.jsonl
+
+# Regenerate all figures from the committed result JSONs (needs matplotlib)
+python3 make_figures.py          # writes figures/fig{1,2,3}_*.png
 ```
+
+Figures read only committed aggregate result files
+(`species_model_results_family_spmean_esm{35M,650M}.json`,
+`benchmark_ceiling_results.json`, `llm_species_scores_2sample.json`); no dataset
+or API key is needed to redraw them.
 
 Datasets (HF parquet, SSDB JSON, ESM caches) are gitignored — they are not ours to
 redistribute; see `CLAUDE.md` for provenance and the full result log.

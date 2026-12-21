@@ -1,0 +1,738 @@
+{
+  "llm_seq_only|strength": {
+    "n": 270,
+    "rho_family_folds": 0.023802821841788183,
+    "rho_ci95": [
+      -0.11738575933187088,
+      0.1493440255381052
+    ],
+    "partial_given_n_seqs": -0.02495854511191302,
+    "partial_ci95": [
+      -0.16416063228522365,
+      0.10693231609104946
+    ],
+    "within_family": 0.05863261314624831,
+    "within_family_by_family": {
+      "Araneidae": 0.07575193011560673,
+      "Pisauridae": -0.31413471036920015,
+      "Salticidae": 0.16697186133111372,
+      "Tetragnathidae": 0.1215521665391977,
+      "Theridiidae": 0.1539558309496704,
+      "Thomisidae": 0.1476986003111015
+    },
+    "pooled": 0.0621208647708464
+  },
+  "llm_taxonomy|strength": {
+    "n": 270,
+    "rho_family_folds": 0.05706132367028534,
+    "rho_ci95": [
+      -0.07705709656215216,
+      0.1977061975421742
+    ],
+    "partial_given_n_seqs": 0.013882667483885327,
+    "partial_ci95": [
+      -0.11157071422877139,
+      0.15631122772700803
+    ],
+    "within_family": 0.11668019887498023,
+    "within_family_by_family": {
+      "Araneidae": 0.1833454197495291,
+      "Pisauridae": -0.07144497649540144,
+      "Salticidae": 0.28124523711895355,
+      "Tetragnathidae": 0.1422700947565858,
+      "Theridiidae": -0.03412686006795621,
+      "Thomisidae": 0.19879227818817052
+    },
+    "pooled": 0.15821486442517751
+  },
+  "llm_tools_model|strength": {
+    "n": 270,
+    "rho_family_folds": 0.17206878775276344,
+    "rho_ci95": [
+      0.02286249166661537,
+      0.2897411365228197
+    ],
+    "partial_given_n_seqs": 0.13644939254605967,
+    "partial_ci95": [
+      -0.019835428871112337,
+      0.2599421292614262
+    ],
+    "within_family": 0.23451628253784307,
+    "within_family_by_family": {
+      "Araneidae": 0.11932938825230206,
+      "Pisauridae": 0.273205322651955,
+      "Salticidae": 0.31683489177952995,
+      "Tetragnathidae": -0.0019960716046044566,
+      "Theridiidae": 0.11256545528460364,
+      "Thomisidae": 0.5871587088632721
+    },
+    "pooled": 0.1612458449948472
+  },
+  "llm_tools|strength": {
+    "n": 270,
+    "rho_family_folds": 0.08792537438817905,
+    "rho_ci95": [
+      -0.06167217432399785,
+      0.22968905549695437
+    ],
+    "partial_given_n_seqs": 0.050982998208922624,
+    "partial_ci95": [
+      -0.0880210590343088,
+      0.20224187272151928
+    ],
+    "within_family": 0.001404495839438839,
+    "within_family_by_family": {
+      "Araneidae": 0.037006758250649016,
+      "Pisauridae": -0.4515166741884003,
+      "Salticidae": 0.29327366054966697,
+      "Tetragnathidae": 0.22834535340545906,
+      "Theridiidae": 0.12831601395088726,
+      "Thomisidae": -0.22699813693162899
+    },
+    "pooled": 0.09101035491646076
+  },
+  "n_seqs|strength": {
+    "n": 270,
+    "rho_family_folds": 0.14720448300872907,
+    "rho_ci95": [
+      -0.0007354299642261788,
+      0.2770582496616555
+    ],
+    "partial_given_n_seqs": 0.028855017007854353,
+    "partial_ci95": [
+      -0.07206223450815849,
+      0.06546972563656653
+    ],
+    "within_family": 0.11669513307184447,
+    "within_family_by_family": {
+      "Araneidae": 0.12505784279965634,
+      "Pisauridae": -0.4570238055843031,
+      "Salticidae": 0.3627041988002108,
+      "Tetragnathidae": 0.23131998488224179,
+      "Theridiidae": 0.11089392207299985,
+      "Thomisidae": 0.327218655460261
+    },
+    "pooled": 0.22188601171353306
+  },
+  "species_model[comp_masp]|strength": {
+    "n": 270,
+    "rho_family_folds": 0.09702047849392084,
+    "rho_ci95": [
+      -0.04157210877625059,
+      0.21915746286982826
+    ],
+    "partial_given_n_seqs": 0.060116277669696634,
+    "partial_ci95": [
+      -0.10386486364709023,
+      0.1988642859698872
+    ],
+    "within_family": 0.19102777680829108,
+    "within_family_by_family": {
+      "Araneidae": 0.16411641761955093,
+      "Pisauridae": 0.34965034965034975,
+      "Salticidae": 0.2665478325850945,
+      "Tetragnathidae": -0.07121665204837269,
+      "Theridiidae": -0.006702333843323053,
+      "Thomisidae": 0.44377104688644714
+    },
+    "pooled": 0.14170659947253006
+  },
+  "species_model[esm_masp]|strength": {
+    "n": 270,
+    "rho_family_folds": 0.13966728802505307,
+    "rho_ci95": [
+      -0.0035169481013332922,
+      0.2706530522680438
+    ],
+    "partial_given_n_seqs": 0.12034385067041758,
+    "partial_ci95": [
+      -0.022033822147842507,
+      0.25393272775980447
+    ],
+    "within_family": 0.21255152945330733,
+    "within_family_by_family": {
+      "Araneidae": 0.07741538101994258,
+      "Pisauridae": 0.4755244755244756,
+      "Salticidae": 0.0930234046605699,
+      "Tetragnathidae": -0.004451040753023293,
+      "Theridiidae": 0.1413934658870267,
+      "Thomisidae": 0.49240349038085235
+    },
+    "pooled": 0.13512734925457182
+  },
+  "species_model[tools_masp]|strength": {
+    "n": 270,
+    "rho_family_folds": 0.06546410351978219,
+    "rho_ci95": [
+      -0.06148056378534343,
+      0.19427400023649777
+    ],
+    "partial_given_n_seqs": 0.0028936158317989123,
+    "partial_ci95": [
+      -0.13254943432391536,
+      0.15039835180881503
+    ],
+    "within_family": 0.09899110897262442,
+    "within_family_by_family": {
+      "Araneidae": 0.12560451651677915,
+      "Pisauridae": 0.0979020979020979,
+      "Salticidae": 0.2218250418828974,
+      "Tetragnathidae": -0.47230487990413833,
+      "Theridiidae": -0.05993433148356191,
+      "Thomisidae": 0.6808542089216724
+    },
+    "pooled": 0.09177691283791369
+  },
+  "llm_seq_only|toughness": {
+    "n": 270,
+    "rho_family_folds": 0.1493394667387367,
+    "rho_ci95": [
+      0.010142256880824947,
+      0.27272295577184724
+    ],
+    "partial_given_n_seqs": 0.10790066002823485,
+    "partial_ci95": [
+      -0.030679852183778285,
+      0.2259948019199205
+    ],
+    "within_family": 0.0008484999077254715,
+    "within_family_by_family": {
+      "Araneidae": -0.02207752823837844,
+      "Pisauridae": 0.13451854182690984,
+      "Salticidae": 0.06859608090052495,
+      "Tetragnathidae": -0.49552006896919815,
+      "Theridiidae": -0.0451693522815441,
+      "Thomisidae": 0.36474332620803873
+    },
+    "pooled": 0.2584727618710158
+  },
+  "llm_taxonomy|toughness": {
+    "n": 270,
+    "rho_family_folds": 0.21147802160863408,
+    "rho_ci95": [
+      0.0783432816533189,
+      0.3198321606486557
+    ],
+    "partial_given_n_seqs": 0.170196063480721,
+    "partial_ci95": [
+      0.03345091820015143,
+      0.28981343618214167
+    ],
+    "within_family": 0.2138711122787927,
+    "within_family_by_family": {
+      "Araneidae": 0.14009637831509236,
+      "Pisauridae": 0.24602733307816407,
+      "Salticidae": 0.3723117932977298,
+      "Tetragnathidae": -0.11114271461401055,
+      "Theridiidae": 0.11076974415140757,
+      "Thomisidae": 0.5251641394443731
+    },
+    "pooled": 0.3350931506443082
+  },
+  "llm_tools_model|toughness": {
+    "n": 270,
+    "rho_family_folds": 0.2048053712416654,
+    "rho_ci95": [
+      0.05275569034673216,
+      0.33108519891554916
+    ],
+    "partial_given_n_seqs": 0.14291612411323146,
+    "partial_ci95": [
+      0.00814265532604035,
+      0.27625421033361924
+    ],
+    "within_family": 0.08865935216459793,
+    "within_family_by_family": {
+      "Araneidae": 0.12419574170483066,
+      "Pisauridae": -0.29349781705956507,
+      "Salticidae": 0.025180507759266748,
+      "Tetragnathidae": -0.024323690223471063,
+      "Theridiidae": 0.19418995252361163,
+      "Thomisidae": 0.5062114182829147
+    },
+    "pooled": 0.30271027479876805
+  },
+  "llm_tools|toughness": {
+    "n": 270,
+    "rho_family_folds": 0.11818324036634785,
+    "rho_ci95": [
+      -0.022465347892400067,
+      0.2335188493652236
+    ],
+    "partial_given_n_seqs": 0.05740875430291617,
+    "partial_ci95": [
+      -0.07009878143118635,
+      0.17188897336101677
+    ],
+    "within_family": 0.047075119432116765,
+    "within_family_by_family": {
+      "Araneidae": 0.02468816158572192,
+      "Pisauridae": 0.07732876617138242,
+      "Salticidae": 0.20911536500314523,
+      "Tetragnathidae": -0.3240450634887946,
+      "Theridiidae": -0.15863278654201238,
+      "Thomisidae": 0.45399627386325797
+    },
+    "pooled": 0.27847854413478895
+  },
+  "n_seqs|toughness": {
+    "n": 270,
+    "rho_family_folds": 0.16286358354596736,
+    "rho_ci95": [
+      0.017084714019085165,
+      0.28541848236409834
+    ],
+    "partial_given_n_seqs": 0.025375381369395652,
+    "partial_ci95": [
+      -0.06872976187654581,
+      0.06047559368771602
+    ],
+    "within_family": 0.07135950392083328,
+    "within_family_by_family": {
+      "Araneidae": 0.06572746835880515,
+      "Pisauridae": -0.24152967146135756,
+      "Salticidae": -0.08291357253545445,
+      "Tetragnathidae": 0.171136493000273,
+      "Theridiidae": 0.15793646794917696,
+      "Thomisidae": 0.3577998382135565
+    },
+    "pooled": 0.38954741394619025
+  },
+  "species_model[comp_masp]|toughness": {
+    "n": 270,
+    "rho_family_folds": 0.2579954151525412,
+    "rho_ci95": [
+      0.09911505515636529,
+      0.3736992748233781
+    ],
+    "partial_given_n_seqs": 0.20489630470435208,
+    "partial_ci95": [
+      0.0626970778210511,
+      0.3135128790666187
+    ],
+    "within_family": 0.10022376404161117,
+    "within_family_by_family": {
+      "Araneidae": 0.1347288936740971,
+      "Pisauridae": -0.21366057284319562,
+      "Salticidae": -0.0857142857142857,
+      "Tetragnathidae": 0.15289477508106175,
+      "Theridiidae": 0.3030619467751566,
+      "Thomisidae": 0.3100318272768329
+    },
+    "pooled": 0.3749555689183461
+  },
+  "species_model[esm_masp]|toughness": {
+    "n": 270,
+    "rho_family_folds": 0.32770178451709847,
+    "rho_ci95": [
+      0.18463525462321947,
+      0.42821726850410113
+    ],
+    "partial_given_n_seqs": 0.29051987095173354,
+    "partial_ci95": [
+      0.14568769140813176,
+      0.40655323616410155
+    ],
+    "within_family": 0.3101909937058203,
+    "within_family_by_family": {
+      "Araneidae": 0.13851501053509305,
+      "Pisauridae": 0.10507897025075195,
+      "Salticidae": 0.21071428571428572,
+      "Tetragnathidae": 0.3023259144806755,
+      "Theridiidae": 0.5573967919420575,
+      "Thomisidae": 0.5471149893120582
+    },
+    "pooled": 0.32836261802707517
+  },
+  "species_model[tools_masp]|toughness": {
+    "n": 270,
+    "rho_family_folds": 0.262048584137767,
+    "rho_ci95": [
+      0.1257641066705521,
+      0.37456506703033565
+    ],
+    "partial_given_n_seqs": 0.22184174336599596,
+    "partial_ci95": [
+      0.07339491164549157,
+      0.3397020148817479
+    ],
+    "within_family": 0.22213223753014355,
+    "within_family_by_family": {
+      "Araneidae": 0.2012104120732059,
+      "Pisauridae": -0.16112108771781963,
+      "Salticidae": 0.22142857142857136,
+      "Tetragnathidae": 0.18456230131144347,
+      "Theridiidae": 0.16938468654298416,
+      "Thomisidae": 0.7173285415424762
+    },
+    "pooled": 0.27344005799851073
+  },
+  "llm_seq_only|E": {
+    "n": 270,
+    "rho_family_folds": -0.017900103399169424,
+    "rho_ci95": [
+      -0.15272180303924907,
+      0.103676060085378
+    ],
+    "partial_given_n_seqs": -0.003942379910348748,
+    "partial_ci95": [
+      -0.1487928360807022,
+      0.12343805678075641
+    ],
+    "within_family": -0.006153149172733879,
+    "within_family_by_family": {
+      "Araneidae": 0.17827362577845676,
+      "Pisauridae": 0.0,
+      "Salticidae": -0.28111113025951767,
+      "Tetragnathidae": 0.20376336395651587,
+      "Theridiidae": 0.10605768451253207,
+      "Thomisidae": -0.2439024390243903
+    },
+    "pooled": -0.011076510830260487
+  },
+  "llm_taxonomy|E": {
+    "n": 270,
+    "rho_family_folds": 0.04980999672957166,
+    "rho_ci95": [
+      -0.08946669137401661,
+      0.1595247397314688
+    ],
+    "partial_given_n_seqs": 0.06148845219306199,
+    "partial_ci95": [
+      -0.07326517255982246,
+      0.16997210701879575
+    ],
+    "within_family": 0.050377570409638826,
+    "within_family_by_family": {
+      "Araneidae": 0.13750563114968892,
+      "Pisauridae": 0.14059949376891906,
+      "Salticidae": -0.14303862564409,
+      "Tetragnathidae": 0.22208708746481562,
+      "Theridiidae": 0.10669720157215797,
+      "Thomisidae": -0.16158536585365854
+    },
+    "pooled": 0.08713095463432688
+  },
+  "llm_tools_model|E": {
+    "n": 270,
+    "rho_family_folds": 0.052084290948229126,
+    "rho_ci95": [
+      -0.08826212471402264,
+      0.19449905429664513
+    ],
+    "partial_given_n_seqs": 0.022678156374373423,
+    "partial_ci95": [
+      -0.1194656796754853,
+      0.1595524679947971
+    ],
+    "within_family": 0.07331112280842486,
+    "within_family_by_family": {
+      "Araneidae": -0.04383624282446062,
+      "Pisauridae": 0.02827013970960878,
+      "Salticidae": 0.39462280183379633,
+      "Tetragnathidae": -0.0066914598834479895,
+      "Theridiidae": 0.1526082741302617,
+      "Thomisidae": -0.08510677611520905
+    },
+    "pooled": -0.047923636819493555
+  },
+  "llm_tools|E": {
+    "n": 270,
+    "rho_family_folds": 0.03811882871562511,
+    "rho_ci95": [
+      -0.11347570530667106,
+      0.15461705176111737
+    ],
+    "partial_given_n_seqs": 0.044491445515749684,
+    "partial_ci95": [
+      -0.10537118401930724,
+      0.16412540004968865
+    ],
+    "within_family": -0.019606068513493082,
+    "within_family_by_family": {
+      "Araneidae": 0.12002158498078815,
+      "Pisauridae": -0.21164844102581265,
+      "Salticidae": -0.12208435606105601,
+      "Tetragnathidae": 0.3578322307040854,
+      "Theridiidae": 0.05836452154054885,
+      "Thomisidae": -0.3201219512195122
+    },
+    "pooled": 0.03787722237620565
+  },
+  "n_seqs|E": {
+    "n": 270,
+    "rho_family_folds": -0.06287074498138322,
+    "rho_ci95": [
+      -0.1836164356175639,
+      0.06420822427211689
+    ],
+    "partial_given_n_seqs": 0.02006506511827435,
+    "partial_ci95": [
+      -0.05619331167685329,
+      0.0582218960925373
+    ],
+    "within_family": 0.024971495421518608,
+    "within_family_by_family": {
+      "Araneidae": 0.03011842686997011,
+      "Pisauridae": -0.3418682010276283,
+      "Salticidae": 0.4477332916914541,
+      "Tetragnathidae": -0.16200893098848793,
+      "Theridiidae": -0.02292330191261658,
+      "Thomisidae": 0.19877768789642025
+    },
+    "pooled": 0.046608224116801884
+  },
+  "species_model[comp_masp]|E": {
+    "n": 270,
+    "rho_family_folds": 0.015093448988181378,
+    "rho_ci95": [
+      -0.11160191075701152,
+      0.1490334043566659
+    ],
+    "partial_given_n_seqs": -0.018156429223928416,
+    "partial_ci95": [
+      -0.15138152261239018,
+      0.12032676423891271
+    ],
+    "within_family": 0.06972709248072212,
+    "within_family_by_family": {
+      "Araneidae": -0.017767513515409623,
+      "Pisauridae": -0.055944055944055944,
+      "Salticidae": 0.4464285714285714,
+      "Tetragnathidae": -0.0504326467504445,
+      "Theridiidae": -0.10453062974874991,
+      "Thomisidae": 0.2006088294144213
+    },
+    "pooled": -0.03717454327806742
+  },
+  "species_model[esm_masp]|E": {
+    "n": 270,
+    "rho_family_folds": 0.09794022147719172,
+    "rho_ci95": [
+      -0.04209080877934759,
+      0.2316516639511641
+    ],
+    "partial_given_n_seqs": 0.08396598890143439,
+    "partial_ci95": [
+      -0.06234336486490164,
+      0.21107307317006596
+    ],
+    "within_family": 0.17892123103947477,
+    "within_family_by_family": {
+      "Araneidae": -0.10623346970646728,
+      "Pisauridae": 0.0,
+      "Salticidae": 0.4357142857142856,
+      "Tetragnathidae": 0.14042031056006116,
+      "Theridiidae": 0.33614782044974073,
+      "Thomisidae": 0.26747843921922837
+    },
+    "pooled": -0.034544368206904
+  },
+  "species_model[tools_masp]|E": {
+    "n": 270,
+    "rho_family_folds": -0.004996830357645655,
+    "rho_ci95": [
+      -0.14985350122468033,
+      0.126561328332048
+    ],
+    "partial_given_n_seqs": -0.04225816422292199,
+    "partial_ci95": [
+      -0.17885912873541102,
+      0.09050828817771366
+    ],
+    "within_family": -0.0017552529142522398,
+    "within_family_by_family": {
+      "Araneidae": -0.027686295274363032,
+      "Pisauridae": -0.006993006993006993,
+      "Salticidae": -0.017857142857142853,
+      "Tetragnathidae": -0.02521632337522225,
+      "Theridiidae": 0.15840708256623137,
+      "Thomisidae": -0.09118583155200968
+    },
+    "pooled": -0.07001697970213584
+  },
+  "llm_seq_only|strain": {
+    "n": 270,
+    "rho_family_folds": 0.08132415111411541,
+    "rho_ci95": [
+      -0.05309890302166631,
+      0.21349712713419855
+    ],
+    "partial_given_n_seqs": 0.04797925818193483,
+    "partial_ci95": [
+      -0.09028969357273867,
+      0.1922785189102426
+    ],
+    "within_family": 0.020681995360167727,
+    "within_family_by_family": {
+      "Araneidae": 0.05685169695582487,
+      "Pisauridae": 0.10935169453000321,
+      "Salticidae": -0.17336914876329135,
+      "Tetragnathidae": -0.5404271856703126,
+      "Theridiidae": 0.08630817912244221,
+      "Thomisidae": 0.58537673598634
+    },
+    "pooled": 0.2779083183643326
+  },
+  "llm_taxonomy|strain": {
+    "n": 270,
+    "rho_family_folds": 0.15585903676618926,
+    "rho_ci95": [
+      0.002819879873322373,
+      0.2832880434464506
+    ],
+    "partial_given_n_seqs": 0.13349174824927906,
+    "partial_ci95": [
+      -0.01808444611780028,
+      0.26739956663123776
+    ],
+    "within_family": 0.14846976869534315,
+    "within_family_by_family": {
+      "Araneidae": 0.14483526967496324,
+      "Pisauridae": 0.345250389071979,
+      "Salticidae": -0.10870706918483408,
+      "Tetragnathidae": -0.24913175749384872,
+      "Theridiidae": 0.04197394024991779,
+      "Thomisidae": 0.7165978398538816
+    },
+    "pooled": 0.27829243822892463
+  },
+  "llm_tools_model|strain": {
+    "n": 270,
+    "rho_family_folds": 0.2049383621693154,
+    "rho_ci95": [
+      0.06490666711068026,
+      0.33015869486575344
+    ],
+    "partial_given_n_seqs": 0.14667555537207203,
+    "partial_ci95": [
+      -0.00462137666717459,
+      0.2886086745983114
+    ],
+    "within_family": -0.02448771651079591,
+    "within_family_by_family": {
+      "Araneidae": 0.09433148636209214,
+      "Pisauridae": -0.6409817185295869,
+      "Salticidae": -0.4386766045451072,
+      "Tetragnathidae": 0.11706362167801172,
+      "Theridiidae": 0.2936425836841599,
+      "Thomisidae": 0.42769433228565484
+    },
+    "pooled": 0.24221239136562467
+  },
+  "llm_tools|strain": {
+    "n": 270,
+    "rho_family_folds": 0.10752841443880272,
+    "rho_ci95": [
+      -0.04174581691751208,
+      0.22662603552717928
+    ],
+    "partial_given_n_seqs": 0.05447864320503771,
+    "partial_ci95": [
+      -0.10055055143346317,
+      0.18883174455557866
+    ],
+    "within_family": 0.029217002253628915,
+    "within_family_by_family": {
+      "Araneidae": -0.08255141313112009,
+      "Pisauridae": -0.007251137838120373,
+      "Salticidae": -0.20393592560201862,
+      "Tetragnathidae": -0.24125979364444788,
+      "Theridiidae": 0.052804854541628816,
+      "Thomisidae": 0.6574954291958517
+    },
+    "pooled": 0.26629513311421915
+  },
+  "n_seqs|strain": {
+    "n": 270,
+    "rho_family_folds": 0.15501703278821732,
+    "rho_ci95": [
+      0.018088749016833765,
+      0.25958015712819915
+    ],
+    "partial_given_n_seqs": 0.011299029512828762,
+    "partial_ci95": [
+      -0.054946921299455914,
+      0.05570206321325295
+    ],
+    "within_family": 0.07012859849278015,
+    "within_family_by_family": {
+      "Araneidae": -0.014101812757598501,
+      "Pisauridae": 0.06477502756312958,
+      "Salticidae": -0.6319856751035751,
+      "Tetragnathidae": 0.2198709347889221,
+      "Theridiidae": 0.17178366861304192,
+      "Thomisidae": 0.6104294478527609
+    },
+    "pooled": 0.39956949041775086
+  },
+  "species_model[comp_masp]|strain": {
+    "n": 270,
+    "rho_family_folds": 0.25696164005576916,
+    "rho_ci95": [
+      0.1154685491386482,
+      0.36994578884285584
+    ],
+    "partial_given_n_seqs": 0.21502776371918964,
+    "partial_ci95": [
+      0.08257544049276368,
+      0.32611094492460085
+    ],
+    "within_family": 0.07376603627409249,
+    "within_family_by_family": {
+      "Araneidae": 0.10904420231280147,
+      "Pisauridae": -0.4545454545454546,
+      "Salticidae": -0.5035714285714286,
+      "Tetragnathidae": 0.4600547668516199,
+      "Theridiidae": 0.28282344160982287,
+      "Thomisidae": 0.5487906899871938
+    },
+    "pooled": 0.25109581640301604
+  },
+  "species_model[esm_masp]|strain": {
+    "n": 270,
+    "rho_family_folds": 0.2155921600627889,
+    "rho_ci95": [
+      0.07905752300060094,
+      0.3368314475168933
+    ],
+    "partial_given_n_seqs": 0.19091101671817537,
+    "partial_ci95": [
+      0.03813204657220668,
+      0.3134181666052504
+    ],
+    "within_family": -0.04004731089130569,
+    "within_family_by_family": {
+      "Araneidae": 0.07936699997708123,
+      "Pisauridae": -0.5104895104895105,
+      "Salticidae": -0.2571428571428571,
+      "Tetragnathidae": 0.4303738141515154,
+      "Theridiidae": 0.2676123358167695,
+      "Thomisidae": -0.2500046476608327
+    },
+    "pooled": 0.23339570046880917
+  },
+  "species_model[tools_masp]|strain": {
+    "n": 270,
+    "rho_family_folds": 0.15209858269730803,
+    "rho_ci95": [
+      0.03919259345447293,
+      0.27392511699780114
+    ],
+    "partial_given_n_seqs": 0.11461152004148795,
+    "partial_ci95": [
+      -0.01521397506375009,
+      0.23870291138375144
+    ],
+    "within_family": 0.04382000726528742,
+    "within_family_by_family": {
+      "Araneidae": 0.031208574907712193,
+      "Pisauridae": -0.6083916083916086,
+      "Salticidae": -0.16785714285714282,
+      "Tetragnathidae": 0.3907992105513761,
+      "Theridiidae": -0.12065758493472846,
+      "Thomisidae": 0.737818594316116
+    },
+    "pooled": 0.06770868984332186
+  }
+}
