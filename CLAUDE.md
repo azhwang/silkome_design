@@ -168,6 +168,14 @@ Full roadmap (5 stages):
   the staged reward schedule's own stages 1-4 are internal to that file).
 - **No training has been run.** No SFT, ORPO, or GRPO training has been
   executed. Everything above is data/reward pipeline scaffolding.
+- **Benchmark write-up: DRAFTED.** `BENCHMARK.md` (repo root) is a working
+  draft of the benchmark paper: abstract, motivation, data + SSDB
+  species-mean denoising + the retracted-`pre_*` hygiene note, the
+  family-held-out evaluation protocol, predictors, and results (n_seqs
+  shortcut, the data ceiling, the species-mean regressor main table, and
+  the LLM-reasoning negative result), plus discussion, limitations and a
+  reproducibility section. Numbers are copied from the committed result
+  JSONs; marked DRAFT, no figures yet.
 
 **Immediate next step:** two findings now stand. (1) POSITIVE: MaSp
 sequence -> toughness generalizes across held-out families once labels are

@@ -1,0 +1,333 @@
+# A shortcut-controlled benchmark for predicting spider dragline fiber mechanics from silkome sequence
+
+**Working draft.** This is an internal write-up of the benchmark results produced in
+this repository, not a submitted manuscript. Every number here is reproducible from the
+scripts named in [§8](#8-reproducibility); commands are in `README.md` and `CLAUDE.md`.
+Figures are not yet made (the tables stand in for them).
+
+---
+
+## Abstract
+
+We ask whether fiber-level mechanical properties of spider dragline silk — tensile
+strength, toughness, Young's modulus (E) and strain at break — can be predicted from the
+major ampullate spidroin (MaSp) sequences in a spider's silk-gland transcriptome, under an
+evaluation that controls for phylogeny. Using 270 measured individuals from the Spider
+Silkome Database (SSDB) linked to assembled sequences, with **whole taxonomic families held
+out** in cross-validation, we find: (1) the *number* of sequences recovered per individual
+is a clade-level shortcut that predicts toughness and strain at ρ ≈ +0.3 pooled but ≈ 0
+within families; (2) a leave-one-out species-mean oracle caps individual-level rank
+correlation at ρ ≈ +0.25, i.e. most variance is within-species and not predictable from
+sequence; (3) after denoising labels to **species-mean** values (pooling SSDB's extra
+same-species measurements), **MaSp sequence predicts toughness across held-out families**,
+ρ = +0.33 for ESM-2 embeddings and +0.26 for both amino-acid composition and hand-built
+motif features, all passing a family-wise permutation test, with strain as a weaker second
+signal (composition +0.27); strength and E have no family-generalizable signal. (4) A
+reasoning LLM (GPT-5.5) prompted with the same sequences — with or without bioinformatics
+tool outputs or regression-model hints — **does not reach the regressor's accuracy**, and
+its one apparent tool-driven gain fails to replicate across independent samples. We argue
+the benchmark is currently **data-ceilinged**: scaling the embedding 19× (ESM-2 35M → 650M)
+does not help, and the limiting resources are the number of measured families and the
+within-species label noise, not model capacity or reasoning.
+
+---
+
+## 1. Motivation
+
+The larger program this benchmark serves aims at a **transferable, tool-grounded reasoning
+capability** for protein property prediction, with spider silk as a sandbox that has strong
+domain priors and a relatively large labeled dataset. A reasoning model is only worth
+training if grounded reasoning beats the obvious non-reasoning baselines on a fair test. So
+before any preference-optimization or RL (ORPO/GRPO) is run, we need:
+
+1. a benchmark whose easy **shortcuts are controlled**, so a high score means sequence→
+   mechanics generalization and not phylogenetic memorization;
+2. **strong non-reasoning baselines** (embeddings, composition, motif features) to set the
+   bar; and
+3. an honest estimate of the **ceiling** — how much signal is present at all.
+
+This document reports those three things. The headline is one positive result (a real,
+shortcut-free toughness signal) and one negative result (the LLM does not beat a ridge
+regressor), with a ceiling analysis that explains both.
+
+---
+
+## 2. Data
+
+### 2.1 Sequences and labels
+
+We use `lamm-mit/silkome-full-idv-grouped` (Hugging Face; CC-BY-NC-4.0; derived from Arakawa
+et al. 2022 and the Spider Silkome Database). Each row is one measured individual (`idv`)
+with all of its assembled silkome sequences, each tagged by spidroin category (MaSp1, MaSp2,
+MiSp, AcSp, …), and its dragline fiber's measured toughness, E, strength and strain.
+
+- **270 individuals**, 224 species, 111 genera, **26 families**, 3,563 sequences total
+  (median 11 per individual).
+- The dataset's parent `lamm-mit/silkome-full` contributes all 3,563 sequence rows to these
+  270 groups; there are no additional *sequenced* individuals to add from this source.
+
+All 270 individuals match an SSDB dragline record exactly on the four properties. The link
+is `idv` = the "IDV number" embedded in each SSDB record's SEM image URL (`IDV<number>`),
+recovered in `ssdb_labels.py`.
+
+### 2.2 Species-mean labels (denoising)
+
+SSDB holds **446 dragline samples (393 with all four properties)** — more than the 270 that
+carry sequences. The extra samples have no sequences we can use, but 104 of them share a
+*species* with a sequenced individual. `ssdb_labels.py` averages all SSDB measurements of an
+individual's species into a lower-noise label (**112 of 270 rows denoised**, up to 7
+measurements pooled) and writes a parquet the model code reads unchanged. This adds no
+families (still 26) and keeps family-grouped CV valid, because species are nested within
+families. We report both the raw single-individual labels and the species-mean labels; the
+latter is the recommended benchmark target (justified by the ceiling analysis, §6.1).
+
+### 2.3 A data-hygiene note
+
+An earlier iteration scored models against the `pre_*` columns of a supplementary file
+(`d5ma00154d2`). Those columns are a **generative model's predictions**, not measurements
+(run-on prediction vectors; values are SSDB min/max-decoded normalized outputs; only
+117/449 match an SSDB sample). All results scored against them were retracted. The per-chain
+labels of a second supplement (`d5ma00154d1`) are plausibly simulated and do not track
+measured fiber properties; they are not used as fiber labels here. Only the SSDB-linked
+measured labels of §2.1–2.2 are used.
+
+---
+
+## 3. Evaluation protocol
+
+**Grouped cross-validation.** The unit of prediction is the individual. Folds are formed by
+holding out whole **families** (primary), or **genera**, or individuals (a leaky reference).
+Family-held-out CV is the honest test of sequence→mechanics generalization: a model cannot
+exploit "this clade tends to have tough silk" for a family it never saw.
+
+**Within-fold Spearman.** We score with the rank correlation computed *within each held-out
+fold* and averaged over folds and 5×5 repeats, not the pooled out-of-fold correlation.
+Pooled OOF ρ is biased negative here (e.g. length-only scored −0.35 pooled) because groups
+share label levels; within-fold scoring removes that artifact.
+
+**Shortcut control.** Two shortcuts are reported explicitly and partialled out:
+- **n_seqs** — the number of sequences recovered per individual (sequencing depth, a
+  clade-correlated quantity); we report partial Spearman given log n_seqs.
+- **taxonomy** — family/genus/species names (used only as an LLM probe, never as a feature).
+
+**Significance.** A **family-wise permutation test** permutes labels across individuals and
+takes the maximum ρ over all models × targets per permutation (300–1000 permutations); a
+cell is "significant" only if it beats the 95th percentile of that max-null, correcting for
+multiple comparisons. Bootstrap 95% CIs are over individuals.
+
+---
+
+## 4. Predictors
+
+**Non-reasoning baselines** (ridge unless noted; `silk_regressor.py`, `silk_tool_model.py`,
+`species_model.py`), all over each individual's MaSp pool:
+
+- **n_seqs**, **n_seqs + length** — the shortcut controls.
+- **categories** — spidroin-category counts.
+- **composition** — amino-acid composition (all sequences; MaSp only).
+- **tools** — 66 intensive `bio_tools` features (motif coverage/run-lengths, β-span,
+  hydropathy, charge, disorder, repeat periods), mean and max over MaSp; ridge and
+  gradient-boosted trees.
+- **ESM-2** — mean-pooled 35M and 650M embeddings over the MaSp sequences.
+
+**Reasoning LLM** (`species_trace_generation.py`; GPT-5.5, 1,080 calls, 0 errors): one prompt
+per individual giving its MaSp sequences and asking for the four properties, in four
+conditions — `seq_only`, `tools` (+ a per-sequence bio_tools summary), `tools_model` (+ the
+regression models' predictions as percentiles), and `taxonomy` (+ family/genus/species, a
+clade/memorization probe). No prompt contains a label.
+
+---
+
+## 5. Result 1 — the sequence-count shortcut
+
+Under individual- or genus-grouped CV, **log n_seqs alone** predicts toughness (+0.31) and
+strain (+0.30), and clears a genus-wise null. The effect is **entirely between families**:
+within each family with ≥ 8 individuals, ρ(n_seqs, toughness) averages +0.02 and
+ρ(n_seqs, strain) +0.00. Orb-weavers (Araneidae; 134/270 of the raw set) have ~20 sequences
+per individual and tougher, more extensible draglines; jumping spiders (Salticidae) have ~3
+and the weakest. This is the shortcut the family-held-out protocol and the partial-ρ columns
+are designed to neutralize, and it is why pooled or genus-CV numbers must not be read as
+sequence→mechanics signal.
+
+---
+
+## 6. Result 2 — how much signal is there (the ceiling)
+
+From `benchmark_ceiling.py`, on the 393 SSDB samples with all four properties.
+
+**Measurement noise** (reported fiber-replicate SD / mean, median over individuals):
+strength 0.15, toughness 0.30, E 0.22, strain 0.20.
+
+**Group-mean oracle.** Predict each individual by the mean of the *other* individuals of its
+species (sequences are ~constant within a species, so this is the ceiling for any
+sequence-based predictor at the individual level):
+
+| oracle | strength | toughness | E | strain |
+|---|---|---|---|---|
+| species mean (LOO) | +0.21 | +0.26 | +0.19 | +0.26 |
+| genus mean (LOO) | +0.06 | +0.21 | +0.04 | +0.34 |
+
+**Between-group share of rank variance** (what survives holding a clade out):
+
+| level | strength | toughness | E | strain |
+|---|---|---|---|---|
+| species | 0.73 | 0.73 | 0.74 | 0.73 |
+| genus | 0.35 | 0.42 | 0.35 | 0.49 |
+| family | **0.09** | 0.20 | **0.07** | 0.26 |
+
+**Reading.** Individual-level prediction caps at ρ ≈ +0.25 — most variance is within-species
+(measurement + biological) and unpredictable from sequence. This is why we denoise to
+species means (§2.2). And **for strength and E only 7–9% of variance is at the family
+level**, so family-held-out CV leaves almost nothing to predict there — matching the ≈ 0
+results for those two properties throughout.
+
+**Known biology is between-clade.** Hand-built mechanistic features (MaSp2 fraction, proline
+/ GPGXX density, poly-alanine run lengths) show the textbook signal *pooled* (GPGXX →
+toughness +0.21, → strain +0.28; MaSp2-fraction → strain +0.23) but **collapse within
+families** (+0.10 to +0.17), i.e. the sequence→mechanics relationship lives between clades
+and is confounded with phylogeny — exactly what family-CV removes.
+
+---
+
+## 7. Result 3 — regressors on species-mean labels (the main benchmark)
+
+Family-held-out CV, species-mean labels, within-fold Spearman [95% CI]; partial beyond
+n_seqs after the semicolon; `*` = passes the family-wise permutation test (null 95th pct
++0.23; 300 permutations over 8 models × 4 targets).
+
+| model | toughness | strain | strength | E |
+|---|---|---|---|---|
+| composition, MaSp | +0.26\* [+0.10,+0.37]; +0.22 | +0.27\* [+0.14,+0.38]; +0.23 | +0.16 | +0.04 |
+| tools, MaSp | +0.26\* [+0.12,+0.38]; +0.23 | +0.15 [+0.04,+0.27] | +0.08 | +0.01 |
+| ESM-2 35M, MaSp | **+0.33\*** [+0.19,+0.43]; +0.29 | +0.22 [+0.09,+0.34]; +0.20 | +0.13 | +0.08 |
+| ESM-2 650M, MaSp | +0.28\* [+0.14,+0.38]; +0.25 | +0.22 [+0.09,+0.34]; +0.20 | +0.14 | +0.09 |
+
+**Findings.**
+- **MaSp sequence → toughness generalizes across held-out families.** ESM-2 35M reaches
+  +0.33 (partial +0.29 beyond n_seqs), and it is corroborated by two independent feature
+  families — amino-acid composition (+0.26) and motif tools (+0.26) — all family-wise
+  significant. This is the first solidly-established positive result on the benchmark.
+- **Strain** is a weaker second signal (composition +0.27\*, partial +0.23).
+- **Strength and E stay at ≈ 0**, as their 0.07–0.09 between-family variance share predicts.
+- **Bigger embeddings don't help.** ESM-2 650M (19× the parameters) gives toughness +0.28,
+  slightly *below* 35M; on genus CV the two match (+0.35/+0.36). The result is robust to
+  embedding size but not strengthened by it — consistent with a data ceiling, not a capacity
+  limit.
+- **Denoising mattered.** On the raw single-individual labels the same cells were ~+0.07
+  lower and only ESM-2 35M → toughness was (barely) family-wise significant (p = 0.02; 650M
+  p = 0.06). Pooling SSDB's same-species measurements into species-mean labels is what turned
+  one borderline cell into four significant ones. Genus CV agrees (toughness/strain partial
+  beyond n_seqs +0.10–0.25, ESM highest), with the raw genus-CV correlations inflated by the
+  n_seqs shortcut.
+
+---
+
+## 8-pre. Result 4 — does LLM reasoning help?
+
+From `species_trace_generation.py` (generation) and `trace_gain_test.py` / `--score`
+(analysis). All family-held-out CV.
+
+- **From raw sequence the LLM predicts nothing** (all four properties ≈ 0).
+- **A tool-driven gain appears but does not replicate.** In a first sample, `tools` reached
+  toughness +0.18 and E +0.13. A second independent sample of `seq_only`/`tools` (540 more
+  calls) erased it: the 2-sample-averaged `tools` − `seq_only` gap is not significant on any
+  property (p ≥ 0.2). Test-retest between samples is +0.55 to +0.76 — the LLM's judgments are
+  *consistent* but don't track the measurements, so the first sample's gain was draw-to-draw
+  luck. One sample per prompt cannot rank conditions (the between-draw swing ≈ 0.15 is as
+  large as any condition effect).
+- **Given the regression models' predictions, the LLM copies them** (its `tools_model`
+  predictions correlate +0.68 to +0.80 with the ESM percentile it was shown) and adds nothing
+  over `tools` or over the regressor itself.
+- **Taxonomy helps toughness via the clade** (+0.12 over `seq_only`), partly surviving within
+  families — i.e. the model recalls which genera have tough silk. This is the shortcut, not a
+  method.
+- **Against the denoised benchmark the LLM stays below the regressor.** Family folds:
+
+| predictor | toughness | strain |
+|---|---|---|
+| LLM seq_only (2-sample avg) | +0.15; partial +0.11 | +0.08 |
+| LLM tools (2-sample avg) | +0.12; partial +0.06 | +0.11 |
+| LLM tools_model (1 sample) | +0.20 | +0.20 |
+| LLM taxonomy (1 sample, probe) | +0.21 | +0.16 |
+| **ESM-2 35M regressor** | **+0.33; partial +0.29** | +0.22; partial +0.19 |
+
+Denoising lifted the regressor (+0.26 → +0.33) but not the LLM, because the LLM's predictions
+are unchanged; only the target got cleaner. The LLM's predictions are also **compressed**
+(coefficient of variation 0.1–0.2 vs 0.4–0.6 in the measurements; ~24 distinct strength
+values over 270 individuals) and **biased** (strain median 29% vs 18% measured).
+
+---
+
+## 8. Discussion
+
+**What is real.** Dragline **toughness** is predictable from MaSp sequence in a way that
+generalizes to unseen families, at ρ ≈ +0.3, and three independent representations agree.
+This is a modest but genuine, shortcut-controlled result, and it is the first on this
+benchmark. Strain is a weaker echo of it; strength and E are not predictable at the family
+level in this dataset.
+
+**Why it is modest, and why reasoning didn't help.** The ceiling analysis shows the
+individual-level target is intrinsically noisy (species-mean oracle ≈ +0.25) and that the
+family-level signal is small for most properties. A 650M-parameter embedding does no better
+than a 35M one, and amino-acid composition nearly matches both — so the bottleneck is the
+*data*, not model capacity. Against that ceiling, an LLM's reasoning has little room to add
+value, and empirically it adds none: it reaches at best the clade shortcut, copies the
+regressor when shown it, and its one tool-driven gain was noise.
+
+**Consequence for the reasoning-model program.** The preference-optimization and RL stages
+(ORPO/GRPO) were predicated on grounded reasoning out-predicting non-reasoning baselines.
+On the one target where a real signal exists, no LLM condition reaches the regressor bar, so
+there is nothing above the regressor to train the reasoning toward. Training is therefore
+**not justified on this benchmark as it stands**. The scaffolding (grounding checker,
+preference-pair construction, reward functions) is built and tested, but should not be run
+until a configuration beats the regressor — on this task or a better-powered one.
+
+**Limitations.**
+- **Power.** 26 families ≈ 26 effective units under family-CV; CIs are ≈ ±0.12. Effects
+  below ~0.1 are not resolvable. More families is the single highest-leverage improvement,
+  and the only route to them is assembling transcriptomes from SSDB's SRA/TSA links for the
+  ~120 measured-but-unsequenced individuals (a separate, heavy pipeline).
+- **Partial transcripts.** Sequence counts and lengths reflect sequencing depth; we control
+  for n_seqs but cannot fully remove assembly artifacts.
+- **One LLM, prompted only.** We tested GPT-5.5 via prompting (four conditions, two samples
+  for the key ones). A fine-tuned model, a different base model, or richer tools could differ;
+  this is evidence about prompted frontier reasoning, not a universal claim.
+- **MaSp only; dragline only.** Other spidroins and silk types are not modeled.
+- **No training was run.** Every result is from the data/evaluation pipeline.
+
+**Suggested framing for a paper.** A shortcut-controlled benchmark for sequence→fiber-mechanics
+prediction, with (i) explicit phylogenetic shortcut controls, (ii) a measurement-noise and
+oracle ceiling analysis, (iii) strong embedding/composition/motif baselines, and (iv) a
+head-to-head with a frontier reasoning LLM — reporting a real but modest toughness signal and
+a clear negative result for prompted LLM reasoning, with the data ceiling as the explanation.
+
+---
+
+## 9. Reproducibility
+
+All scripts have a standalone `__main__` smoke test (`python3 <file>.py`). Key commands:
+
+```bash
+# Denoised labels from SSDB
+python3 ssdb_labels.py --hf silkome-full-idv-grouped.parquet --ssdb <ssdb_mechanical_properties.json> \
+  --level species --out silkome-species-labels.parquet
+
+# Ceiling analysis
+python3 benchmark_ceiling.py --ssdb <ssdb.json> --data-path silkome-full-idv-grouped.parquet
+
+# Regressor benchmark (family CV, species-mean labels, with ESM embeddings)
+python3 species_model.py --data-path silkome-species-labels.parquet --cv family \
+  --embeddings <esm_masp_*.npz> --permutations 300
+
+# LLM traces (needs OPENAI_API_KEY) and scoring against the benchmark
+python3 species_trace_generation.py --run                       # 270 x 4 conditions
+python3 species_trace_generation.py --score species_traces.jsonl \
+  --data-path silkome-species-labels.parquet --oof species_model_results_family_spmean_esm35M_oof.csv
+
+# LLM replication / gain test
+python3 species_trace_generation.py --run --sample 1 --conditions seq_only tools
+python3 trace_gain_test.py species_traces.jsonl species_traces_rep1.jsonl
+```
+
+Datasets (HF parquet, SSDB JSON, ESM caches) are gitignored — they are not ours to
+redistribute; see `CLAUDE.md` for provenance and the full result log.
