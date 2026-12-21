@@ -9,6 +9,44 @@ capability**, not a silk-specific regressor. Silk is the sandbox because it
 has strong domain priors and a large labeled dataset; the deliverable is a
 method that should generalize to other protein families.
 
+## Research design (current framing — Dec 2026)
+
+This is the scientific framing the project is organized around; the
+engineering roadmap below is the apparatus that serves it.
+
+- **Question.** Starting from an LLM with no protein-specific help, how much
+  directed (protein-specific) prior knowledge — ESM embeddings,
+  bioinformatics-tool outputs — must it be given before it can model a
+  protein class's mechanical properties *beyond the dominant shortcut*
+  (chain length)?
+- **Hypothesis ("critical mass").** There is a threshold of directed prior
+  knowledge: below it, added knowledge buys little beyond length; past it,
+  performance jumps. The threshold may vary across protein classes/systems.
+- **Ordinal axis.** Rather than only the discrete rungs (LLM alone / LLM +
+  tools / LLM + ESM), sweep ESM embedding size (35M → 150M → 650M → 3B) as a
+  monotonic axis of "more of the same kind of prior knowledge."
+- **Expected result (falsifiable).** If the hypothesis holds,
+  strength-beyond-length is ~flat as knowledge increases until some point,
+  then jumps. The null is a smooth curve or no gain. Toughness being
+  ~entirely length is consistent with "no beyond-length signal to titrate,"
+  which is why it is not a usable target (see below).
+- **Property of record: strength.** It retains real residual signal beyond
+  length (partial Spearman ~+0.2 to +0.3). **Toughness is dropped as a
+  modeling target:** it is ~entirely chain length and the labels are likely
+  simulated, so a jump could not be distinguished from a degenerate label.
+  Recorded toughness results below are kept as evidence for that call, not
+  as an active target.
+- **Datasets.** Silk (silkome) as the complex, multi-scale testbed; a
+  peptide set as the simpler-structure parallel, to test whether the
+  critical mass varies by class.
+- **Honest status of the core claim.** Across everything run so far, the LLM
+  conditions (alone and + tools) sit *below* the length baseline and below
+  ESM; ESM-alone is the strongest and barely beats composition. The
+  apparatus is built but **no critical-mass jump has appeared yet** — that
+  is the open measurement, not a settled result. The LLM's exact role on the
+  ordinal axis (a reasoner evaluated on top of each knowledge level vs. a
+  rung of its own) is still being pinned down.
+
 Full roadmap (5 stages):
 0. **Tool validation** — confirm bioinformatics tools match known biology
 1. **Warm traces** — GPT-5.5 + tools generate grounded reasoning traces;
