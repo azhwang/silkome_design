@@ -28,12 +28,14 @@ import openmm as mm
 import openmm.app as app
 import openmm.unit as u
 
+import ecc
 import hap
 import hap_forcefield as hff
 import wham
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-OUT = os.path.join(HERE, "runs")
+RUN_DIR = os.environ.get("HAP_RUN_DIR", "runs")   # e.g. runs_ecc for the refit model
+OUT = os.path.join(HERE, RUN_DIR)
 
 CA_SIGMA = float(os.environ.get("HAP_CA_SIGMA", "0.285"))   # set from validate_bulk.py
 
@@ -172,6 +174,15 @@ def build(name):
     system = ff.createSystem(modeller.topology, residueTemplates=tmpl, nonbondedMethod=app.PME,
                              nonbondedCutoff=0.9 * u.nanometer, constraints=app.HBonds,
                              hydrogenMass=1.5 * u.amu)
+    mol_res = [r for r in modeller.topology.residues() if r.chain.index == 1]
+    mol_idx0 = [a.index for r in mol_res for a in r.atoms()]
+    if ecc.ECC:
+        ecc.apply_ecc(system, mol_idx0, mol,
+                      [a.index for a in modeller.topology.atoms() if a.residue.name == "NA"])
+    if ecc.NBFIX_LAMBDA != 1.0:
+        ca_idx = [a.index for a in modeller.topology.atoms() if a.residue.name == "HCA"]
+        ecc.add_nbfix(system, ca_idx, [mol_idx0[k] for k in ecc.ionic_oxygens(mol)],
+                      ecc.NBFIX_LAMBDA)
     # Freeze the slab and drop constraints touching frozen atoms
     for i in range(n_slab):
         system.setParticleMass(i, 0.0)
@@ -298,7 +309,8 @@ def run(name, ns_per_window=0.3, threads=4, eq_ps=40):
     meta = {"name": name, "smiles": MOLECULES[name][0], "ca_sigma": CA_SIGMA, "k_umb": K_UMB,
             "windows": Z_WINDOWS.tolist(), "ns_per_window": ns_per_window,
             "n_atoms": b["topology"].getNumAtoms(), "n_water": b["n_water"],
-            "net_charge": b["net_charge"], "bulk_water_density": rho}
+            "net_charge": b["net_charge"], "bulk_water_density": rho,
+            "ecc": ecc.ECC, "nbfix_lambda": ecc.NBFIX_LAMBDA}
     print(json.dumps(meta), flush=True)
     t0 = time.time()
     # Walk the restraint from far to near; each window starts from the previous
@@ -378,7 +390,7 @@ if __name__ == "__main__":
         ax.legend(fontsize=8)
         fig.tight_layout()
         os.makedirs(os.path.join(HERE, "..", "figures"), exist_ok=True)
-        fig.savefig(os.path.join(HERE, "..", "figures", "md_adsorption_pmf.png"), dpi=150)
+        fig.savefig(os.path.join(HERE, "..", "figures", f"md_adsorption_pmf{RUN_DIR[4:]}.png"), dpi=150)
         with open(os.path.join(OUT, "summary.json"), "w") as fh:
             json.dump([{k: v for k, v in r.items() if k not in ("mid", "F")} for r in rows], fh, indent=1,
                       default=float)
