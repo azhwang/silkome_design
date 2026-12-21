@@ -213,8 +213,15 @@ def build(name):
 
 def _sim(b, threads):
     integ = mm.LangevinMiddleIntegrator(300 * u.kelvin, 1 / u.picosecond, DT_PS * u.picosecond)
-    plat = mm.Platform.getPlatformByName("CPU")
-    sim = app.Simulation(b["topology"], b["system"], integ, plat, {"Threads": str(threads)})
+    name = os.environ.get("OMM_PLATFORM", "CPU")
+    plat = mm.Platform.getPlatformByName(name)
+    if name == "CPU":
+        props = {"Threads": str(threads)}
+    elif name in ("CUDA", "OpenCL"):
+        props = {"Precision": "mixed"}
+    else:
+        props = {}
+    sim = app.Simulation(b["topology"], b["system"], integ, plat, props)
     sim.context.setPositions(b["positions"])
     return sim
 
@@ -235,7 +242,8 @@ def speedtest(name, threads=4, steps=2500):
     dt = time.time() - t0
     ns_day = steps * DT_PS / 1000 / (dt / 86400)
     print(f"{name}: {b['topology'].getNumAtoms()} atoms ({b['n_slab']} frozen slab), "
-          f"{b['n_water']} waters, net charge {b['net_charge']:+.3f}, {ns_day:.0f} ns/day on {threads} threads")
+          f"{b['n_water']} waters, net charge {b['net_charge']:+.3f}, {ns_day:.0f} ns/day on {sim.context.getPlatform().getName()}"
+          f"{f' ({threads} threads)' if sim.context.getPlatform().getName() == 'CPU' else ''}")
     return ns_day
 
 

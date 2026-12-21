@@ -97,7 +97,9 @@ def run(name, ns, threads):
     integ = mm.LangevinMiddleIntegrator(300 * u.kelvin, 1 / u.picosecond, DT_PS * u.picosecond)
     sim = app.Simulation(b["topology"], b["system"], integ,
                          mm.Platform.getPlatformByName(os.environ.get("OMM_PLATFORM", "CPU")),
-                         {"Threads": str(threads)} if os.environ.get("OMM_PLATFORM", "CPU") == "CPU" else {})
+                         {"Threads": str(threads)} if os.environ.get("OMM_PLATFORM", "CPU") == "CPU"
+                         else {"Precision": "mixed"} if os.environ.get("OMM_PLATFORM") in ("CUDA", "OpenCL")
+                         else {})
     sim.context.setPositions(b["positions"])
     tag = _tag()
     npz = os.path.join(OUT, f"{name}_{tag}.npz")

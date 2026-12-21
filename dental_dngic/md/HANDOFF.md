@@ -42,10 +42,20 @@
 
 ## GPU notes
 
-- Both scripts pick the platform from env `OMM_PLATFORM`; `ion_pair.py`
-  already honors it. `run_adsorption.py`'s `_sim()` still hardcodes CPU:
-  switch it to read `OMM_PLATFORM` (and drop the Threads property for
-  CUDA) before GPU runs.
+- Both scripts now pick the platform from env `OMM_PLATFORM` (default CPU;
+  CUDA/OpenCL use mixed precision, no Threads property). `run_adsorption.py`'s
+  `_sim()` was fixed on 2026-12-21; not yet exercised on a GPU.
+- Job scripts are in `cluster/` (Engaging, `sched_mit_buehler_gpu`). Submit
+  from `dental_dngic/md` after `git pull` on the login node:
+  1. `nohup bash cluster/setup_env.sh > $SCR/dngic-md-setup.log 2>&1 &`
+     (micromamba env in scratch at `envs/dngic-md`, CUDA 12 runtime)
+  2. `sbatch cluster/check_gpu.sbatch` (CUDA platform + speedtest on V100S)
+  3. `HAP_NBFIX_LAMBDA=1.0 sbatch --export=ALL cluster/ionpair.sbatch isobutyrate`
+     and the same for `methyl_phosphate`; scan lambda only if needed
+  4. `HAP_NBFIX_LAMBDA=<x> sbatch --export=ALL cluster/surface.sbatch <name>`
+     for all four molecules
+  None of these has been run yet: the 2026-12-21 cloud session had no SSH
+  access to the cluster either.
 - Runs are resumable (per-window npz + state checkpoint), so they fit
   walltime-limited or preemptable jobs: resubmit the same command.
 - Environment: conda-forge `openmm>=8.6 openmmforcefields ambertools
