@@ -1,5 +1,0 @@
-runs/pack_*/
-__pycache__/
-runs/*_state.xml
-runs*/pack_*/
-runs*/*_state.xml
