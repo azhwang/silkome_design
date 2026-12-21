@@ -161,6 +161,27 @@ Full roadmap (5 stages):
   0.993 -> 0.992, fully grounded 842 -> 814; no trace crosses the 0.7
   bucket threshold, so the existing ORPO pairs stand. Stored
   `grounding_score` values in old JSON files are from the old code.
+- **Calibration pilot (`calibration_pilot.py`): few-shot calibration gets
+  reasoning-from-sequence to the regressor bar on toughness.** The LLM's prior
+  weakness was miscalibration (predictions compressed, CV 0.1-0.2 vs 0.48
+  measured), not ignorance. Showing GPT-5.5, in context, 12 OTHER-family
+  spiders with their MaSp tool features and measured toughness, then asking for
+  a calibrated estimate (anchors exclude the query's family -> no fold leakage),
+  lifts family-CV toughness to **+0.258 [+0.12,+0.37], partial +0.229** (1
+  sample, 270 calls, 0 errors) -- up from the prior LLM best ~+0.12-0.20, and the
+  compression is fixed (pred CV 0.43 ~ label 0.48). It clears the +0.23
+  family-wise null and matches the composition/tools regressors (+0.26). Control
+  baselines on the SAME 12 features: in-context KNN +0.19-0.21 (LLM beats it, so
+  not nearest-neighbor), ridge +0.28 (LLM ~matches, does not exceed). So
+  calibration makes the LLM an in-context *regressor* on sequence features that
+  reaches the feature-regressor bar, but does not yet beat a linear model of
+  those features or ESM-2 (+0.33). To BEAT the regressor via reasoning needs
+  richer sequence input (raw sequences, not a 12-number summary) and/or training.
+  Numbers in `calibration_pilot_results.json`. **Infra:** this container has NO
+  GPU (4 CPU / 15 GB), so any SFT/ORPO/GRPO student training needs external GPU +
+  a trainable open-weights model (GPT-5.5 is API-only). The reward arm is mostly
+  ready (`staged_grpo_rewards.py`: `outcome_accuracy_reward` +
+  `calibration_reward_grouped` target exactly correctness + compression).
 - **Stage 4 (staged GRPO reward): SCAFFOLDED, not runnable yet.**
   `staged_grpo_rewards.py`'s reward functions are tested on synthetic
   examples. `call_prm_judge()` is an unimplemented stub — needed for Stage

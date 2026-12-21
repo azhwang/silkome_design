@@ -1,0 +1,48 @@
+{
+ "target": "toughness",
+ "cv": "family",
+ "labels": "species-mean",
+ "n": 270,
+ "coverage": 270,
+ "k_anchors": 12,
+ "n_samples": 1,
+ "llm_calibrated": {
+  "rho_family_folds": 0.2581,
+  "rho_ci95": [
+   0.1234,
+   0.3714
+  ],
+  "partial_given_n_seqs": 0.229,
+  "partial_ci95": [
+   0.0973,
+   0.3514
+  ],
+  "pred_cv": 0.433,
+  "label_cv": 0.482
+ },
+ "baselines_same_12_features": {
+  "knn_k12": {
+   "rho": 0.185,
+   "partial": 0.138,
+   "pred_cv": 0.18
+  },
+  "knn_k20": {
+   "rho": 0.207,
+   "partial": 0.169,
+   "pred_cv": 0.15
+  },
+  "ridge": {
+   "rho": 0.28,
+   "partial": 0.244,
+   "pred_cv": 0.24
+  }
+ },
+ "benchmark_bars": {
+  "tools_masp_66feat": 0.262,
+  "comp_masp": 0.258,
+  "esm_masp_35M": 0.328,
+  "prior_llm_tools_2sample": 0.118,
+  "family_null95": 0.23
+ },
+ "note": "1 sample/individual; anchors drawn only from other families (no fold leakage)."
+}
