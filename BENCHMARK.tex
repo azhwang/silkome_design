@@ -1,0 +1,687 @@
+% Options for packages loaded elsewhere
+\PassOptionsToPackage{unicode}{hyperref}
+\PassOptionsToPackage{hyphens}{url}
+\PassOptionsToPackage{dvipsnames,svgnames,x11names}{xcolor}
+%
+\documentclass[
+]{article}
+\usepackage{amsmath,amssymb}
+\usepackage{iftex}
+\ifPDFTeX
+  \usepackage[T1]{fontenc}
+  \usepackage[utf8]{inputenc}
+  \usepackage{textcomp} % provide euro and other symbols
+\else % if luatex or xetex
+  \usepackage{unicode-math} % this also loads fontspec
+  \defaultfontfeatures{Scale=MatchLowercase}
+  \defaultfontfeatures[\rmfamily]{Ligatures=TeX,Scale=1}
+\fi
+\usepackage{lmodern}
+\ifPDFTeX\else
+  % xetex/luatex font selection
+\fi
+% Use upquote if available, for straight quotes in verbatim environments
+\IfFileExists{upquote.sty}{\usepackage{upquote}}{}
+\IfFileExists{microtype.sty}{% use microtype if available
+  \usepackage[]{microtype}
+  \UseMicrotypeSet[protrusion]{basicmath} % disable protrusion for tt fonts
+}{}
+\makeatletter
+\@ifundefined{KOMAClassName}{% if non-KOMA class
+  \IfFileExists{parskip.sty}{%
+    \usepackage{parskip}
+  }{% else
+    \setlength{\parindent}{0pt}
+    \setlength{\parskip}{6pt plus 2pt minus 1pt}}
+}{% if KOMA class
+  \KOMAoptions{parskip=half}}
+\makeatother
+\usepackage{xcolor}
+\usepackage[margin=1in]{geometry}
+\usepackage{color}
+\usepackage{fancyvrb}
+\newcommand{\VerbBar}{|}
+\newcommand{\VERB}{\Verb[commandchars=\\\{\}]}
+\DefineVerbatimEnvironment{Highlighting}{Verbatim}{commandchars=\\\{\}}
+% Add ',fontsize=\small' for more characters per line
+\newenvironment{Shaded}{}{}
+\newcommand{\AlertTok}[1]{\textcolor[rgb]{1.00,0.00,0.00}{\textbf{#1}}}
+\newcommand{\AnnotationTok}[1]{\textcolor[rgb]{0.38,0.63,0.69}{\textbf{\textit{#1}}}}
+\newcommand{\AttributeTok}[1]{\textcolor[rgb]{0.49,0.56,0.16}{#1}}
+\newcommand{\BaseNTok}[1]{\textcolor[rgb]{0.25,0.63,0.44}{#1}}
+\newcommand{\BuiltInTok}[1]{\textcolor[rgb]{0.00,0.50,0.00}{#1}}
+\newcommand{\CharTok}[1]{\textcolor[rgb]{0.25,0.44,0.63}{#1}}
+\newcommand{\CommentTok}[1]{\textcolor[rgb]{0.38,0.63,0.69}{\textit{#1}}}
+\newcommand{\CommentVarTok}[1]{\textcolor[rgb]{0.38,0.63,0.69}{\textbf{\textit{#1}}}}
+\newcommand{\ConstantTok}[1]{\textcolor[rgb]{0.53,0.00,0.00}{#1}}
+\newcommand{\ControlFlowTok}[1]{\textcolor[rgb]{0.00,0.44,0.13}{\textbf{#1}}}
+\newcommand{\DataTypeTok}[1]{\textcolor[rgb]{0.56,0.13,0.00}{#1}}
+\newcommand{\DecValTok}[1]{\textcolor[rgb]{0.25,0.63,0.44}{#1}}
+\newcommand{\DocumentationTok}[1]{\textcolor[rgb]{0.73,0.13,0.13}{\textit{#1}}}
+\newcommand{\ErrorTok}[1]{\textcolor[rgb]{1.00,0.00,0.00}{\textbf{#1}}}
+\newcommand{\ExtensionTok}[1]{#1}
+\newcommand{\FloatTok}[1]{\textcolor[rgb]{0.25,0.63,0.44}{#1}}
+\newcommand{\FunctionTok}[1]{\textcolor[rgb]{0.02,0.16,0.49}{#1}}
+\newcommand{\ImportTok}[1]{\textcolor[rgb]{0.00,0.50,0.00}{\textbf{#1}}}
+\newcommand{\InformationTok}[1]{\textcolor[rgb]{0.38,0.63,0.69}{\textbf{\textit{#1}}}}
+\newcommand{\KeywordTok}[1]{\textcolor[rgb]{0.00,0.44,0.13}{\textbf{#1}}}
+\newcommand{\NormalTok}[1]{#1}
+\newcommand{\OperatorTok}[1]{\textcolor[rgb]{0.40,0.40,0.40}{#1}}
+\newcommand{\OtherTok}[1]{\textcolor[rgb]{0.00,0.44,0.13}{#1}}
+\newcommand{\PreprocessorTok}[1]{\textcolor[rgb]{0.74,0.48,0.00}{#1}}
+\newcommand{\RegionMarkerTok}[1]{#1}
+\newcommand{\SpecialCharTok}[1]{\textcolor[rgb]{0.25,0.44,0.63}{#1}}
+\newcommand{\SpecialStringTok}[1]{\textcolor[rgb]{0.73,0.40,0.53}{#1}}
+\newcommand{\StringTok}[1]{\textcolor[rgb]{0.25,0.44,0.63}{#1}}
+\newcommand{\VariableTok}[1]{\textcolor[rgb]{0.10,0.09,0.49}{#1}}
+\newcommand{\VerbatimStringTok}[1]{\textcolor[rgb]{0.25,0.44,0.63}{#1}}
+\newcommand{\WarningTok}[1]{\textcolor[rgb]{0.38,0.63,0.69}{\textbf{\textit{#1}}}}
+\usepackage{longtable,booktabs,array}
+\usepackage{calc} % for calculating minipage widths
+% Correct order of tables after \paragraph or \subparagraph
+\usepackage{etoolbox}
+\makeatletter
+\patchcmd\longtable{\par}{\if@noskipsec\mbox{}\fi\par}{}{}
+\makeatother
+% Allow footnotes in longtable head/foot
+\IfFileExists{footnotehyper.sty}{\usepackage{footnotehyper}}{\usepackage{footnote}}
+\makesavenoteenv{longtable}
+\usepackage{graphicx}
+\makeatletter
+\def\maxwidth{\ifdim\Gin@nat@width>\linewidth\linewidth\else\Gin@nat@width\fi}
+\def\maxheight{\ifdim\Gin@nat@height>\textheight\textheight\else\Gin@nat@height\fi}
+\makeatother
+% Scale images if necessary, so that they will not overflow the page
+% margins by default, and it is still possible to overwrite the defaults
+% using explicit options in \includegraphics[width, height, ...]{}
+\setkeys{Gin}{width=\maxwidth,height=\maxheight,keepaspectratio}
+% Set default figure placement to htbp
+\makeatletter
+\def\fps@figure{htbp}
+\makeatother
+\setlength{\emergencystretch}{3em} % prevent overfull lines
+\providecommand{\tightlist}{%
+  \setlength{\itemsep}{0pt}\setlength{\parskip}{0pt}}
+\setcounter{secnumdepth}{-\maxdimen} % remove section numbering
+\usepackage{amssymb}
+\usepackage{textcomp}
+\DeclareUnicodeCharacter{03C1}{\ensuremath{\rho}}
+\DeclareUnicodeCharacter{03B2}{\ensuremath{\beta}}
+\DeclareUnicodeCharacter{2192}{\ensuremath{\rightarrow}}
+\DeclareUnicodeCharacter{2248}{\ensuremath{\approx}}
+\DeclareUnicodeCharacter{2264}{\ensuremath{\leq}}
+\DeclareUnicodeCharacter{2265}{\ensuremath{\geq}}
+\DeclareUnicodeCharacter{00D7}{\ensuremath{\times}}
+\DeclareUnicodeCharacter{00B1}{\ensuremath{\pm}}
+\DeclareUnicodeCharacter{2605}{\ensuremath{\bigstar}}
+\DeclareUnicodeCharacter{2194}{\ensuremath{\leftrightarrow}}
+\DeclareUnicodeCharacter{00B7}{\textperiodcentered}
+\DeclareUnicodeCharacter{2011}{-}
+\DeclareUnicodeCharacter{2212}{\ensuremath{-}}
+\DeclareUnicodeCharacter{00A7}{\S}
+\ifLuaTeX
+  \usepackage{selnolig}  % disable illegal ligatures
+\fi
+\IfFileExists{bookmark.sty}{\usepackage{bookmark}}{\usepackage{hyperref}}
+\IfFileExists{xurl.sty}{\usepackage{xurl}}{} % add URL line breaks if available
+\urlstyle{same}
+\hypersetup{
+  pdftitle={A shortcut-controlled benchmark for predicting spider dragline fiber mechanics from silkome sequence},
+  colorlinks=true,
+  linkcolor={blue},
+  filecolor={Maroon},
+  citecolor={Blue},
+  urlcolor={blue},
+  pdfcreator={LaTeX via pandoc}}
+
+\title{A shortcut-controlled benchmark for predicting spider dragline
+fiber mechanics from silkome sequence}
+\author{}
+\date{Draft, 2026-12-21}
+
+\begin{document}
+\maketitle
+
+\textbf{Working draft.} This is an internal write-up of the benchmark
+results produced in this repository, not a submitted manuscript. Every
+number here is reproducible from the scripts named in
+\protect\hyperlink{8-reproducibility}{§8}; commands are in
+\texttt{README.md} and \texttt{CLAUDE.md}. Figures (\texttt{figures/})
+are generated from the committed result JSONs by
+\texttt{python3\ make\_figures.py} and are embedded alongside the tables
+they summarize.
+
+\begin{center}\rule{0.5\linewidth}{0.5pt}\end{center}
+
+\hypertarget{abstract}{%
+\subsection{Abstract}\label{abstract}}
+
+We ask whether fiber-level mechanical properties of spider dragline silk
+--- tensile strength, toughness, Young\textquotesingle s modulus (E) and
+strain at break --- can be predicted from the major ampullate spidroin
+(MaSp) sequences in a spider\textquotesingle s silk-gland transcriptome,
+under an evaluation that controls for phylogeny. Using 270 measured
+individuals from the Spider Silkome Database (SSDB) linked to assembled
+sequences, with \textbf{whole taxonomic families held out} in
+cross-validation, we find: (1) the \emph{number} of sequences recovered
+per individual is a clade-level shortcut that predicts toughness and
+strain at ρ ≈ +0.3 pooled but ≈ 0 within families; (2) a leave-one-out
+species-mean oracle caps individual-level rank correlation at ρ ≈ +0.25,
+i.e. most variance is within-species and not predictable from sequence;
+(3) after denoising labels to \textbf{species-mean} values (pooling
+SSDB\textquotesingle s extra same-species measurements), \textbf{MaSp
+sequence predicts toughness across held-out families}, ρ = +0.33 for
+ESM-2 embeddings and +0.26 for both amino-acid composition and
+hand-built motif features, all passing a family-wise permutation test,
+with strain as a weaker second signal (composition +0.27); strength and
+E have no family-generalizable signal. (4) A reasoning LLM (GPT-5.5)
+prompted with the same sequences --- with or without bioinformatics tool
+outputs or regression-model hints --- \textbf{does not reach the
+regressor\textquotesingle s accuracy}, and its one apparent tool-driven
+gain fails to replicate across independent samples. We argue the
+benchmark is currently \textbf{data-ceilinged}: scaling the embedding
+19× (ESM-2 35M → 650M) does not help, and the limiting resources are the
+number of measured families and the within-species label noise, not
+model capacity or reasoning.
+
+\begin{center}\rule{0.5\linewidth}{0.5pt}\end{center}
+
+\hypertarget{1-motivation}{%
+\subsection{1. Motivation}\label{1-motivation}}
+
+The larger program this benchmark serves aims at a \textbf{transferable,
+tool-grounded reasoning capability} for protein property prediction,
+with spider silk as a sandbox that has strong domain priors and a
+relatively large labeled dataset. A reasoning model is only worth
+training if grounded reasoning beats the obvious non-reasoning baselines
+on a fair test. So before any preference-optimization or RL (ORPO/GRPO)
+is run, we need:
+
+\begin{enumerate}
+\def\labelenumi{\arabic{enumi}.}
+\tightlist
+\item
+  a benchmark whose easy \textbf{shortcuts are controlled}, so a high
+  score means sequence→ mechanics generalization and not phylogenetic
+  memorization;
+\item
+  \textbf{strong non-reasoning baselines} (embeddings, composition,
+  motif features) to set the bar; and
+\item
+  an honest estimate of the \textbf{ceiling} --- how much signal is
+  present at all.
+\end{enumerate}
+
+This document reports those three things. The headline is one positive
+result (a real, shortcut-free toughness signal) and one negative result
+(the LLM does not beat a ridge regressor), with a ceiling analysis that
+explains both.
+
+\begin{center}\rule{0.5\linewidth}{0.5pt}\end{center}
+
+\hypertarget{2-data}{%
+\subsection{2. Data}\label{2-data}}
+
+\hypertarget{21-sequences-and-labels}{%
+\subsubsection{2.1 Sequences and labels}\label{21-sequences-and-labels}}
+
+We use \texttt{lamm-mit/silkome-full-idv-grouped} (Hugging Face;
+CC-BY-NC-4.0; derived from Arakawa et al. 2022 and the Spider Silkome
+Database). Each row is one measured individual (\texttt{idv}) with all
+of its assembled silkome sequences, each tagged by spidroin category
+(MaSp1, MaSp2, MiSp, AcSp, \ldots), and its dragline
+fiber\textquotesingle s measured toughness, E, strength and strain.
+
+\begin{itemize}
+\tightlist
+\item
+  \textbf{270 individuals}, 224 species, 111 genera, \textbf{26
+  families}, 3,563 sequences total (median 11 per individual).
+\item
+  The dataset\textquotesingle s parent \texttt{lamm-mit/silkome-full}
+  contributes all 3,563 sequence rows to these 270 groups; there are no
+  additional \emph{sequenced} individuals to add from this source.
+\end{itemize}
+
+All 270 individuals match an SSDB dragline record exactly on the four
+properties. The link is \texttt{idv} = the "IDV number" embedded in each
+SSDB record\textquotesingle s SEM image URL
+(\texttt{IDV\textless{}number\textgreater{}}), recovered in
+\texttt{ssdb\_labels.py}.
+
+\hypertarget{22-species-mean-labels-denoising}{%
+\subsubsection{2.2 Species-mean labels
+(denoising)}\label{22-species-mean-labels-denoising}}
+
+SSDB holds \textbf{446 dragline samples (393 with all four properties)}
+--- more than the 270 that carry sequences. The extra samples have no
+sequences we can use, but 104 of them share a \emph{species} with a
+sequenced individual. \texttt{ssdb\_labels.py} averages all SSDB
+measurements of an individual\textquotesingle s species into a
+lower-noise label (\textbf{112 of 270 rows denoised}, up to 7
+measurements pooled) and writes a parquet the model code reads
+unchanged. This adds no families (still 26) and keeps family-grouped CV
+valid, because species are nested within families. We report both the
+raw single-individual labels and the species-mean labels; the latter is
+the recommended benchmark target (justified by the ceiling analysis,
+§6.1).
+
+\hypertarget{23-a-data-hygiene-note}{%
+\subsubsection{2.3 A data-hygiene note}\label{23-a-data-hygiene-note}}
+
+An earlier iteration scored models against the \texttt{pre\_*} columns
+of a supplementary file (\texttt{d5ma00154d2}). Those columns are a
+\textbf{generative model\textquotesingle s predictions}, not
+measurements (run-on prediction vectors; values are SSDB min/max-decoded
+normalized outputs; only 117/449 match an SSDB sample). All results
+scored against them were retracted. The per-chain labels of a second
+supplement (\texttt{d5ma00154d1}) are plausibly simulated and do not
+track measured fiber properties; they are not used as fiber labels here.
+Only the SSDB-linked measured labels of §2.1--2.2 are used.
+
+\begin{center}\rule{0.5\linewidth}{0.5pt}\end{center}
+
+\hypertarget{3-evaluation-protocol}{%
+\subsection{3. Evaluation protocol}\label{3-evaluation-protocol}}
+
+\textbf{Grouped cross-validation.} The unit of prediction is the
+individual. Folds are formed by holding out whole \textbf{families}
+(primary), or \textbf{genera}, or individuals (a leaky reference).
+Family-held-out CV is the honest test of sequence→mechanics
+generalization: a model cannot exploit "this clade tends to have tough
+silk" for a family it never saw.
+
+\textbf{Within-fold Spearman.} We score with the rank correlation
+computed \emph{within each held-out fold} and averaged over folds and
+5×5 repeats, not the pooled out-of-fold correlation. Pooled OOF ρ is
+biased negative here (e.g. length-only scored −0.35 pooled) because
+groups share label levels; within-fold scoring removes that artifact.
+
+\textbf{Shortcut control.} Two shortcuts are reported explicitly and
+partialled out:
+
+\begin{itemize}
+\tightlist
+\item
+  \textbf{n\_seqs} --- the number of sequences recovered per individual
+  (sequencing depth, a clade-correlated quantity); we report partial
+  Spearman given log n\_seqs.
+\item
+  \textbf{taxonomy} --- family/genus/species names (used only as an LLM
+  probe, never as a feature).
+\end{itemize}
+
+\textbf{Significance.} A \textbf{family-wise permutation test} permutes
+labels across individuals and takes the maximum ρ over all models ×
+targets per permutation (300--1000 permutations); a cell is
+"significant" only if it beats the 95th percentile of that max-null,
+correcting for multiple comparisons. Bootstrap 95\% CIs are over
+individuals.
+
+\begin{center}\rule{0.5\linewidth}{0.5pt}\end{center}
+
+\hypertarget{4-predictors}{%
+\subsection{4. Predictors}\label{4-predictors}}
+
+\textbf{Non-reasoning baselines} (ridge unless noted;
+\texttt{silk\_regressor.py}, \texttt{silk\_tool\_model.py},
+\texttt{species\_model.py}), all over each individual\textquotesingle s
+MaSp pool:
+
+\begin{itemize}
+\tightlist
+\item
+  \textbf{n\_seqs}, \textbf{n\_seqs + length} --- the shortcut controls.
+\item
+  \textbf{categories} --- spidroin-category counts.
+\item
+  \textbf{composition} --- amino-acid composition (all sequences; MaSp
+  only).
+\item
+  \textbf{tools} --- 66 intensive \texttt{bio\_tools} features (motif
+  coverage/run-lengths, β-span, hydropathy, charge, disorder, repeat
+  periods), mean and max over MaSp; ridge and gradient-boosted trees.
+\item
+  \textbf{ESM-2} --- mean-pooled 35M and 650M embeddings over the MaSp
+  sequences.
+\end{itemize}
+
+\textbf{Reasoning LLM} (\texttt{species\_trace\_generation.py}; GPT-5.5,
+1,080 calls, 0 errors): one prompt per individual giving its MaSp
+sequences and asking for the four properties, in four conditions ---
+\texttt{seq\_only}, \texttt{tools} (+ a per-sequence bio\_tools
+summary), \texttt{tools\_model} (+ the regression
+models\textquotesingle{} predictions as percentiles), and
+\texttt{taxonomy} (+ family/genus/species, a clade/memorization probe).
+No prompt contains a label.
+
+\begin{center}\rule{0.5\linewidth}{0.5pt}\end{center}
+
+\hypertarget{5-result-1--the-sequence-count-shortcut}{%
+\subsection{5. Result 1 --- the sequence-count
+shortcut}\label{5-result-1--the-sequence-count-shortcut}}
+
+Under individual- or genus-grouped CV, \textbf{log n\_seqs alone}
+predicts toughness (+0.31) and strain (+0.30), and clears a genus-wise
+null. The effect is \textbf{entirely between families}: within each
+family with ≥ 8 individuals, ρ(n\_seqs, toughness) averages +0.02 and
+ρ(n\_seqs, strain) +0.00. Orb-weavers (Araneidae; 134/270 of the raw
+set) have \textasciitilde20 sequences per individual and tougher, more
+extensible draglines; jumping spiders (Salticidae) have \textasciitilde3
+and the weakest. This is the shortcut the family-held-out protocol and
+the partial-ρ columns are designed to neutralize, and it is why pooled
+or genus-CV numbers must not be read as sequence→mechanics signal.
+
+\begin{center}\rule{0.5\linewidth}{0.5pt}\end{center}
+
+\hypertarget{6-result-2--how-much-signal-is-there-the-ceiling}{%
+\subsection{6. Result 2 --- how much signal is there (the
+ceiling)}\label{6-result-2--how-much-signal-is-there-the-ceiling}}
+
+From \texttt{benchmark\_ceiling.py}, on the 393 SSDB samples with all
+four properties.
+
+\includegraphics{figures/fig2_data_ceiling.png}
+
+\textbf{Measurement noise} (reported fiber-replicate SD / mean, median
+over individuals): strength 0.15, toughness 0.30, E 0.22, strain 0.20.
+
+\textbf{Group-mean oracle.} Predict each individual by the mean of the
+\emph{other} individuals of its species (sequences are
+\textasciitilde constant within a species, so this is the ceiling for
+any sequence-based predictor at the individual level):
+
+\begin{longtable}[]{@{}lllll@{}}
+\toprule\noalign{}
+oracle & strength & toughness & E & strain \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+species mean (LOO) & +0.21 & +0.26 & +0.19 & +0.26 \\
+genus mean (LOO) & +0.06 & +0.21 & +0.04 & +0.34 \\
+\end{longtable}
+
+\textbf{Between-group share of rank variance} (what survives holding a
+clade out):
+
+\begin{longtable}[]{@{}lllll@{}}
+\toprule\noalign{}
+level & strength & toughness & E & strain \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+species & 0.73 & 0.73 & 0.74 & 0.73 \\
+genus & 0.35 & 0.42 & 0.35 & 0.49 \\
+family & \textbf{0.09} & 0.20 & \textbf{0.07} & 0.26 \\
+\end{longtable}
+
+\textbf{Reading.} Individual-level prediction caps at ρ ≈ +0.25 --- most
+variance is within-species (measurement + biological) and unpredictable
+from sequence. This is why we denoise to species means (§2.2). And
+\textbf{for strength and E only 7--9\% of variance is at the family
+level}, so family-held-out CV leaves almost nothing to predict there ---
+matching the ≈ 0 results for those two properties throughout.
+
+\textbf{Known biology is between-clade.} Hand-built mechanistic features
+(MaSp2 fraction, proline / GPGXX density, poly-alanine run lengths) show
+the textbook signal \emph{pooled} (GPGXX → toughness +0.21, → strain
++0.28; MaSp2-fraction → strain +0.23) but \textbf{collapse within
+families} (+0.10 to +0.17), i.e. the sequence→mechanics relationship
+lives between clades and is confounded with phylogeny --- exactly what
+family-CV removes.
+
+\begin{center}\rule{0.5\linewidth}{0.5pt}\end{center}
+
+\hypertarget{7-result-3--regressors-on-species-mean-labels-the-main-benchmark}{%
+\subsection{7. Result 3 --- regressors on species-mean labels (the main
+benchmark)}\label{7-result-3--regressors-on-species-mean-labels-the-main-benchmark}}
+
+\includegraphics{figures/fig1_regressor_benchmark.png}
+
+Family-held-out CV, species-mean labels, within-fold Spearman {[}95\%
+CI{]}; partial beyond n\_seqs after the semicolon; \texttt{*} = passes
+the family-wise permutation test (null 95th pct +0.23; 300 permutations
+over 8 models × 4 targets).
+
+\begin{longtable}[]{@{}lllll@{}}
+\toprule\noalign{}
+model & toughness & strain & strength & E \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+composition, MaSp & +0.26* {[}+0.10,+0.37{]}; +0.22 & +0.27*
+{[}+0.14,+0.38{]}; +0.23 & +0.16 & +0.04 \\
+tools, MaSp & +0.26* {[}+0.12,+0.38{]}; +0.23 & +0.15 {[}+0.04,+0.27{]}
+& +0.08 & +0.01 \\
+ESM-2 35M, MaSp & \textbf{+0.33*} {[}+0.19,+0.43{]}; +0.29 & +0.22
+{[}+0.09,+0.34{]}; +0.20 & +0.13 & +0.08 \\
+ESM-2 650M, MaSp & +0.28* {[}+0.14,+0.38{]}; +0.25 & +0.22
+{[}+0.09,+0.34{]}; +0.20 & +0.14 & +0.09 \\
+\end{longtable}
+
+\textbf{Findings.}
+
+\begin{itemize}
+\tightlist
+\item
+  \textbf{MaSp sequence → toughness generalizes across held-out
+  families.} ESM-2 35M reaches +0.33 (partial +0.29 beyond n\_seqs), and
+  it is corroborated by two independent feature families --- amino-acid
+  composition (+0.26) and motif tools (+0.26) --- all family-wise
+  significant. This is the first solidly-established positive result on
+  the benchmark.
+\item
+  \textbf{Strain} is a weaker second signal (composition +0.27*, partial
+  +0.23).
+\item
+  \textbf{Strength and E stay at ≈ 0}, as their 0.07--0.09
+  between-family variance share predicts.
+\item
+  \textbf{Bigger embeddings don\textquotesingle t help.} ESM-2 650M (19×
+  the parameters) gives toughness +0.28, slightly \emph{below} 35M; on
+  genus CV the two match (+0.35/+0.36). The result is robust to
+  embedding size but not strengthened by it --- consistent with a data
+  ceiling, not a capacity limit.
+\item
+  \textbf{Denoising mattered.} On the raw single-individual labels the
+  same cells were \textasciitilde+0.07 lower and only ESM-2 35M →
+  toughness was (barely) family-wise significant (p = 0.02; 650M p =
+  0.06). Pooling SSDB\textquotesingle s same-species measurements into
+  species-mean labels is what turned one borderline cell into four
+  significant ones. Genus CV agrees (toughness/strain partial beyond
+  n\_seqs +0.10--0.25, ESM highest), with the raw genus-CV correlations
+  inflated by the n\_seqs shortcut.
+\end{itemize}
+
+\begin{center}\rule{0.5\linewidth}{0.5pt}\end{center}
+
+\hypertarget{8-pre-result-4--does-llm-reasoning-help}{%
+\subsection{8-pre. Result 4 --- does LLM reasoning
+help?}\label{8-pre-result-4--does-llm-reasoning-help}}
+
+From \texttt{species\_trace\_generation.py} (generation) and
+\texttt{trace\_gain\_test.py} / \texttt{-\/-score} (analysis). All
+family-held-out CV.
+
+\includegraphics{figures/fig3_llm_vs_regressor.png}
+
+\begin{itemize}
+\tightlist
+\item
+  \textbf{From raw sequence the LLM predicts nothing} (all four
+  properties ≈ 0).
+\item
+  \textbf{A tool-driven gain appears but does not replicate.} In a first
+  sample, \texttt{tools} reached toughness +0.18 and E +0.13. A second
+  independent sample of \texttt{seq\_only}/\texttt{tools} (540 more
+  calls) erased it: the 2-sample-averaged \texttt{tools} −
+  \texttt{seq\_only} gap is not significant on any property (p ≥ 0.2).
+  Test-retest between samples is +0.55 to +0.76 --- the
+  LLM\textquotesingle s judgments are \emph{consistent} but
+  don\textquotesingle t track the measurements, so the first
+  sample\textquotesingle s gain was draw-to-draw luck. One sample per
+  prompt cannot rank conditions (the between-draw swing ≈ 0.15 is as
+  large as any condition effect).
+\item
+  \textbf{Given the regression models\textquotesingle{} predictions, the
+  LLM copies them} (its \texttt{tools\_model} predictions correlate
+  +0.68 to +0.80 with the ESM percentile it was shown) and adds nothing
+  over \texttt{tools} or over the regressor itself.
+\item
+  \textbf{Taxonomy helps toughness via the clade} (+0.12 over
+  \texttt{seq\_only}), partly surviving within families --- i.e. the
+  model recalls which genera have tough silk. This is the shortcut, not
+  a method.
+\item
+  \textbf{Against the denoised benchmark the LLM stays below the
+  regressor.} Family folds:
+\end{itemize}
+
+\begin{longtable}[]{@{}lll@{}}
+\toprule\noalign{}
+predictor & toughness & strain \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+LLM seq\_only (2-sample avg) & +0.15; partial +0.11 & +0.08 \\
+LLM tools (2-sample avg) & +0.12; partial +0.06 & +0.11 \\
+LLM tools\_model (1 sample) & +0.20 & +0.20 \\
+LLM taxonomy (1 sample, probe) & +0.21 & +0.16 \\
+\textbf{ESM-2 35M regressor} & \textbf{+0.33; partial +0.29} & +0.22;
+partial +0.19 \\
+\end{longtable}
+
+Denoising lifted the regressor (+0.26 → +0.33) but not the LLM, because
+the LLM\textquotesingle s predictions are unchanged; only the target got
+cleaner. The LLM\textquotesingle s predictions are also
+\textbf{compressed} (coefficient of variation 0.1--0.2 vs 0.4--0.6 in
+the measurements; \textasciitilde24 distinct strength values over 270
+individuals) and \textbf{biased} (strain median 29\% vs 18\% measured).
+
+\begin{center}\rule{0.5\linewidth}{0.5pt}\end{center}
+
+\hypertarget{8-discussion}{%
+\subsection{8. Discussion}\label{8-discussion}}
+
+\textbf{What is real.} Dragline \textbf{toughness} is predictable from
+MaSp sequence in a way that generalizes to unseen families, at ρ ≈ +0.3,
+and three independent representations agree. This is a modest but
+genuine, shortcut-controlled result, and it is the first on this
+benchmark. Strain is a weaker echo of it; strength and E are not
+predictable at the family level in this dataset.
+
+\textbf{Why it is modest, and why reasoning didn\textquotesingle t
+help.} The ceiling analysis shows the individual-level target is
+intrinsically noisy (species-mean oracle ≈ +0.25) and that the
+family-level signal is small for most properties. A 650M-parameter
+embedding does no better than a 35M one, and amino-acid composition
+nearly matches both --- so the bottleneck is the \emph{data}, not model
+capacity. Against that ceiling, an LLM\textquotesingle s reasoning has
+little room to add value, and empirically it adds none: it reaches at
+best the clade shortcut, copies the regressor when shown it, and its one
+tool-driven gain was noise.
+
+\textbf{Consequence for the reasoning-model program.} The
+preference-optimization and RL stages (ORPO/GRPO) were predicated on
+grounded reasoning out-predicting non-reasoning baselines. On the one
+target where a real signal exists, no LLM condition reaches the
+regressor bar, so there is nothing above the regressor to train the
+reasoning toward. Training is therefore \textbf{not justified on this
+benchmark as it stands}. The scaffolding (grounding checker,
+preference-pair construction, reward functions) is built and tested, but
+should not be run until a configuration beats the regressor --- on this
+task or a better-powered one.
+
+\textbf{Limitations.}
+
+\begin{itemize}
+\tightlist
+\item
+  \textbf{Power.} 26 families ≈ 26 effective units under family-CV; CIs
+  are ≈ ±0.12. Effects below \textasciitilde0.1 are not resolvable. More
+  families is the single highest-leverage improvement, and the only
+  route to them is assembling transcriptomes from SSDB\textquotesingle s
+  SRA/TSA links for the \textasciitilde120 measured-but-unsequenced
+  individuals (a separate, heavy pipeline).
+\item
+  \textbf{Partial transcripts.} Sequence counts and lengths reflect
+  sequencing depth; we control for n\_seqs but cannot fully remove
+  assembly artifacts.
+\item
+  \textbf{One LLM, prompted only.} We tested GPT-5.5 via prompting (four
+  conditions, two samples for the key ones). A fine-tuned model, a
+  different base model, or richer tools could differ; this is evidence
+  about prompted frontier reasoning, not a universal claim.
+\item
+  \textbf{MaSp only; dragline only.} Other spidroins and silk types are
+  not modeled.
+\item
+  \textbf{No training was run.} Every result is from the data/evaluation
+  pipeline.
+\end{itemize}
+
+\textbf{Suggested framing for a paper.} A shortcut-controlled benchmark
+for sequence→fiber-mechanics prediction, with (i) explicit phylogenetic
+shortcut controls, (ii) a measurement-noise and oracle ceiling analysis,
+(iii) strong embedding/composition/motif baselines, and (iv) a
+head-to-head with a frontier reasoning LLM --- reporting a real but
+modest toughness signal and a clear negative result for prompted LLM
+reasoning, with the data ceiling as the explanation.
+
+\begin{center}\rule{0.5\linewidth}{0.5pt}\end{center}
+
+\hypertarget{9-reproducibility}{%
+\subsection{9. Reproducibility}\label{9-reproducibility}}
+
+All scripts have a standalone \texttt{\_\_main\_\_} smoke test
+(\texttt{python3\ \textless{}file\textgreater{}.py}). Key commands:
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\CommentTok{\# Denoised labels from SSDB}
+\ExtensionTok{python3}\NormalTok{ ssdb\_labels.py }\AttributeTok{{-}{-}hf}\NormalTok{ silkome{-}full{-}idv{-}grouped.parquet }\AttributeTok{{-}{-}ssdb} \OperatorTok{\textless{}}\NormalTok{ssdb\_mechanical\_properties.json}\OperatorTok{\textgreater{}} \DataTypeTok{\textbackslash{}}
+  \AttributeTok{{-}{-}level}\NormalTok{ species }\AttributeTok{{-}{-}out}\NormalTok{ silkome{-}species{-}labels.parquet}
+
+\CommentTok{\# Ceiling analysis}
+\ExtensionTok{python3}\NormalTok{ benchmark\_ceiling.py }\AttributeTok{{-}{-}ssdb} \OperatorTok{\textless{}}\NormalTok{ssdb.json}\OperatorTok{\textgreater{}}\NormalTok{ {-}{-}data{-}path silkome{-}full{-}idv{-}grouped.parquet}
+
+\CommentTok{\# Regressor benchmark (family CV, species{-}mean labels, with ESM embeddings)}
+\ExtensionTok{python3}\NormalTok{ species\_model.py }\AttributeTok{{-}{-}data{-}path}\NormalTok{ silkome{-}species{-}labels.parquet }\AttributeTok{{-}{-}cv}\NormalTok{ family }\DataTypeTok{\textbackslash{}}
+  \AttributeTok{{-}{-}embeddings} \OperatorTok{\textless{}}\NormalTok{esm\_masp\_}\PreprocessorTok{*}\NormalTok{.npz}\OperatorTok{\textgreater{}}\NormalTok{ {-}{-}permutations 300}
+
+\CommentTok{\# LLM traces (needs OPENAI\_API\_KEY) and scoring against the benchmark}
+\ExtensionTok{python3}\NormalTok{ species\_trace\_generation.py }\AttributeTok{{-}{-}run}                       \CommentTok{\# 270 x 4 conditions}
+\ExtensionTok{python3}\NormalTok{ species\_trace\_generation.py }\AttributeTok{{-}{-}score}\NormalTok{ species\_traces.jsonl }\DataTypeTok{\textbackslash{}}
+  \AttributeTok{{-}{-}data{-}path}\NormalTok{ silkome{-}species{-}labels.parquet }\AttributeTok{{-}{-}oof}\NormalTok{ species\_model\_results\_family\_spmean\_esm35M\_oof.csv}
+
+\CommentTok{\# LLM replication / gain test}
+\ExtensionTok{python3}\NormalTok{ species\_trace\_generation.py }\AttributeTok{{-}{-}run} \AttributeTok{{-}{-}sample}\NormalTok{ 1 }\AttributeTok{{-}{-}conditions}\NormalTok{ seq\_only tools}
+\ExtensionTok{python3}\NormalTok{ trace\_gain\_test.py species\_traces.jsonl species\_traces\_rep1.jsonl}
+
+\CommentTok{\# Regenerate all figures from the committed result JSONs (needs matplotlib)}
+\ExtensionTok{python3}\NormalTok{ make\_figures.py          }\CommentTok{\# writes figures/fig\{1,2,3\}\_*.png}
+\end{Highlighting}
+\end{Shaded}
+
+Figures read only committed aggregate result files
+(\texttt{species\_model\_results\_family\_spmean\_esm\{35M,650M\}.json},
+\texttt{benchmark\_ceiling\_results.json},
+\texttt{llm\_species\_scores\_2sample.json}); no dataset or API key is
+needed to redraw them.
+
+To build the typeset paper (\texttt{BENCHMARK.tex} +
+\texttt{BENCHMARK.pdf}) from this Markdown, run \texttt{./build\_pdf.sh}
+(needs \texttt{pandoc} and a \texttt{pdflatex} toolchain, e.g.
+\texttt{texlive-latex-recommended\ texlive-latex-extra\ texlive-fonts-recommended\ lmodern};
+no network). \texttt{BENCHMARK.md} is the source of record --- edit it,
+then rebuild.
+
+Datasets (HF parquet, SSDB JSON, ESM caches) are gitignored --- they are
+not ours to redistribute; see \texttt{CLAUDE.md} for provenance and the
+full result log.
+
+\end{document}

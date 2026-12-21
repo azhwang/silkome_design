@@ -355,5 +355,11 @@ Figures read only committed aggregate result files
 `benchmark_ceiling_results.json`, `llm_species_scores_2sample.json`); no dataset
 or API key is needed to redraw them.
 
+To build the typeset paper (`BENCHMARK.tex` + `BENCHMARK.pdf`) from this
+Markdown, run `./build_pdf.sh` (needs `pandoc` and a `pdflatex` toolchain, e.g.
+`texlive-latex-recommended texlive-latex-extra texlive-fonts-recommended
+lmodern`; no network). `BENCHMARK.md` is the source of record — edit it, then
+rebuild.
+
 Datasets (HF parquet, SSDB JSON, ESM caches) are gitignored — they are not ours to
 redistribute; see `CLAUDE.md` for provenance and the full result log.

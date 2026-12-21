@@ -39,3 +39,9 @@ ceiling*.json
 silkome-*-labels.parquet
 sp_labels.parquet
 ge_labels.parquet
+
+# LaTeX build artifacts (BENCHMARK.pdf/.tex are committed; aux files are not)
+*.aux
+*.toc
+*.out
+BENCHMARK.log

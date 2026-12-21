@@ -182,6 +182,12 @@ Full roadmap (5 stages):
   CVD-checked palette — no dataset or API key needed. `make_figures.py`
   needs matplotlib (optional; not a hard dep) and has a `--self-test`; it is
   a rendering utility, kept out of the standard regression loop.
+  **Typeset paper: BUILT.** `./build_pdf.sh` turns `BENCHMARK.md` into
+  `BENCHMARK.tex` (LaTeX source) and `BENCHMARK.pdf` (8 pp.) via pandoc +
+  pdflatex (needs a texlive toolchain; no network/API key). `BENCHMARK.md`
+  is the source of record; `.tex`/`.pdf` are committed build outputs — edit
+  the Markdown and rerun the script to regenerate. LaTeX aux files are
+  gitignored.
 
 **Immediate next step:** two findings now stand. (1) POSITIVE: MaSp
 sequence -> toughness generalizes across held-out families once labels are
