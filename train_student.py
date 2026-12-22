@@ -89,7 +89,7 @@ def main():
                     help="CPU: validate data+reward wiring without torch/trl")
     # GRPO / LoRA knobs (sane single-GPU defaults; tune per TRAINING.md)
     ap.add_argument("--num-generations", type=int, default=12)
-    ap.add_argument("--max-completion-length", type=int, default=1024)
+    ap.add_argument("--max-completion-length", type=int, default=512)
     ap.add_argument("--learning-rate", type=float, default=1e-6)
     ap.add_argument("--beta", type=float, default=0.02, help="KL to reference policy")
     ap.add_argument("--per-device-batch-size", type=int, default=4)
@@ -98,6 +98,11 @@ def main():
     ap.add_argument("--lora-r", type=int, default=16)
     ap.add_argument("--dtype", choices=["fp16", "bf16"], default="fp16",
                     help="V100S (sm_70) has NO bf16 -> fp16; use bf16 on Ampere+ (A100/H100)")
+    # --- memory: a 7B + rollout KV-cache + 152k-vocab loss does NOT fit 32 GB raw ---
+    ap.add_argument("--grad-checkpointing", action=argparse.BooleanOptionalAction, default=True,
+                    help="trade compute for memory; required to fit a 7B on a 32 GB V100S")
+    ap.add_argument("--load-4bit", action="store_true",
+                    help="QLoRA 4-bit base (needs bitsandbytes); further cut if fp16+checkpointing OOMs")
     args = ap.parse_args()
 
     from species_model import load_idv_grouped
@@ -134,18 +139,28 @@ def main():
         num_train_epochs=args.epochs,
         bf16=(args.dtype == "bf16"),
         fp16=(args.dtype == "fp16"),
-        logging_steps=10,
+        gradient_checkpointing=args.grad_checkpointing,
+        gradient_checkpointing_kwargs={"use_reentrant": False},
+        logging_steps=1,
         save_strategy="epoch",
         report_to=[],
     )
     lora = LoraConfig(r=args.lora_r, lora_alpha=2 * args.lora_r, task_type="CAUSAL_LM",
                       target_modules="all-linear")
+    qconf = None
+    if args.load_4bit:
+        import torch
+        from transformers import BitsAndBytesConfig
+        qconf = BitsAndBytesConfig(
+            load_in_4bit=True, bnb_4bit_quant_type="nf4",
+            bnb_4bit_use_double_quant=True, bnb_4bit_compute_dtype=torch.float16)
     trainer = GRPOTrainer(
         model=args.model,
         reward_funcs=make_reward_fn(),
         args=cfg,
         train_dataset=train_ds,
         peft_config=lora,
+        quantization_config=qconf,
     )
     print(f"training fold {args.fold}: {len(train_rows)} prompts, model {args.model}, "
           f"label range [{lo:.3f},{hi:.3f}] -> {args.output_dir}")
