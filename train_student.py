@@ -97,7 +97,8 @@ def main():
     ap.add_argument("--grad-accum", type=int, default=8)
     ap.add_argument("--epochs", type=float, default=2.0)
     ap.add_argument("--lora-r", type=int, default=16)
-    ap.add_argument("--bf16", action="store_true", default=True)
+    ap.add_argument("--dtype", choices=["fp16", "bf16"], default="fp16",
+                    help="V100S (sm_70) has NO bf16 -> fp16; use bf16 on Ampere+ (A100/H100)")
     args = ap.parse_args()
 
     from species_model import load_idv_grouped
@@ -133,7 +134,8 @@ def main():
         per_device_train_batch_size=args.per_device_batch_size,
         gradient_accumulation_steps=args.grad_accum,
         num_train_epochs=args.epochs,
-        bf16=args.bf16,
+        bf16=(args.dtype == "bf16"),
+        fp16=(args.dtype == "fp16"),
         logging_steps=10,
         save_strategy="epoch",
         report_to=[],

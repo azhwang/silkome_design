@@ -38,14 +38,15 @@ def _eval_rows(df, fold, k, features):
     return [r for r in rows if r["split"] == "eval"]
 
 
-def generate(df, fold, model_name, adapter, k, features, out, max_new=1024):
+def generate(df, fold, model_name, adapter, k, features, out, max_new=1024, dtype="fp16"):
     import torch
     from peft import PeftModel
     from transformers import AutoModelForCausalLM, AutoTokenizer
 
+    td = torch.float16 if dtype == "fp16" else torch.bfloat16  # V100S (sm_70): fp16 only
     tok = AutoTokenizer.from_pretrained(model_name)
     model = AutoModelForCausalLM.from_pretrained(
-        model_name, torch_dtype=torch.bfloat16, device_map="auto")
+        model_name, torch_dtype=td, device_map="auto")
     if adapter:
         model = PeftModel.from_pretrained(model, adapter)
     model.eval()
@@ -119,6 +120,8 @@ def main():
     ap.add_argument("--k", type=int, default=12)
     ap.add_argument("--model", default="Qwen/Qwen2.5-7B-Instruct")
     ap.add_argument("--adapter", default=None)
+    ap.add_argument("--dtype", choices=["fp16", "bf16"], default="fp16",
+                    help="V100S (sm_70): fp16; Ampere+: bf16")
     ap.add_argument("--out", default="preds/fold0.jsonl")
     ap.add_argument("--preds", nargs="+", default=["preds/fold*.jsonl"])
     args = ap.parse_args()
@@ -134,7 +137,8 @@ def main():
     elif args.generate:
         import os
         os.makedirs(os.path.dirname(args.out) or ".", exist_ok=True)
-        generate(df, args.fold, args.model, args.adapter, args.k, args.features, args.out)
+        generate(df, args.fold, args.model, args.adapter, args.k, args.features,
+                 args.out, dtype=args.dtype)
     elif args.score:
         score(df, args.preds)
     return 0

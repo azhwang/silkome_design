@@ -7,13 +7,19 @@
 # run `python3 train_student.py --dry-run ...` then a 1-step real smoke test
 # (--epochs 0.01) before the full run, and bump pins if the TRL API differs.
 
-torch>=2.4            # install the build matching the node's CUDA (e.g. cu121/cu124)
+# MIT Engaging V100S (sm_70) note: do NOT use CUDA-13 torch wheels -- they dropped
+# sm_70 and fail with "no kernel image available". torch 2.6.0+cu124 ships sm_70.
+# The lab already has a matching env: /orcd/scratch/orcd/007/azhwang/envs/silkome-v100
+# (python 3.11 + torch 2.6.0+cu124 + fair-esm). Install trl/peft/etc INTO that env
+# (on scratch -- home is full). Also: V100S has fp16 but NOT bf16 -> run with --dtype fp16.
+torch==2.6.0          # +cu124 build; ships sm_70 kernels for V100S. Verify in a JOB:
+                      #   python -c "import torch; print(torch.cuda.get_arch_list())"  # [] on login node
 transformers>=4.48
 trl>=0.14             # provides GRPOConfig / GRPOTrainer
 peft>=0.13            # LoRA
 accelerate>=1.0
 datasets>=3.0
-vllm>=0.6             # fast GRPO rollouts (optional but strongly recommended)
+vllm>=0.6             # optional GRPO rollouts; on V100 pass dtype=float16 (no bf16)
 bitsandbytes>=0.44    # optional: 4-bit base for tight VRAM
 scipy                 # eval scoring (spearmanr) -- already a repo dep
 pandas                # label parquet -- already a repo dep

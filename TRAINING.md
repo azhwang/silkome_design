@@ -99,32 +99,75 @@ Prints `rho_family_folds` / `partial_given_n_seqs` next to the bars (ESM +0.33, 
 +0.26, null95 +0.23). Run the family-wise permutation (as in `species_model.py`) before
 claiming significance.
 
-## Running it on the lab GPU node
+## Running it on MIT Engaging (Buehler lab GPUs)
 
-**This claude.ai sandbox cannot reach internal lab hosts** (restricted egress, no cluster
-creds), so I can't SSH in and launch jobs directly. Two ways to run with my help:
+**Access.** The lab reaches Engaging through an `engaging` SSH alias with ControlMaster
+multiplexing that lives on **Alex's laptop** (auth is password + Duo, done once, socket lasts
+~12 h — a step no agent can do). Neither this claude.ai sandbox (HTTPS-only egress, MIT not
+allowlisted) nor a cloud session can SSH there directly; the `ssh engaging` commands must run
+**on the laptop**. Two ways to drive it:
+1. **Attach the laptop** (Claude desktop app → Settings → Claude Code → Remote Control → share
+   a folder). Then a session runs every cluster command as
+   `ssh -o BatchMode=yes engaging '<cmd>'` through the laptop's live socket.
+2. **Alex runs the commands below**, pastes logs back, and I debug/tune.
 
-1. **You run it, I drive.** Clone this branch on the node, copy `sp_labels.parquet` there
-   (it's gitignored — it's the species-mean label file from `ssdb_labels.py`), install
-   `requirements-train.txt` in a fresh venv, and run the commands above. Paste logs/errors
-   back here and I'll debug and tune configs.
-2. **A Claude session on the node.** If you launch Claude Code *on* the lab node (or a login
-   node with the GPU partition reachable), that session has the GPU + filesystem and can run
-   the harness end to end. This repo + the scripts are all it needs.
+**Every cluster command** (BatchMode so an expired socket fails fast instead of hanging):
+```bash
+ssh -O check engaging || echo "no socket -> run 'ssh engaging' + Duo first"
+ssh -o BatchMode=yes engaging '<cmd>'
+```
+`nohup` long login-node work to a log (if the laptop sleeps the socket dies and takes any
+foreground command with it).
 
-**SLURM** (adapt partition/account/VRAM):
+**Partition / hardware.** Default `-p sched_mit_buehler_gpu -A mit_general` (3 lab nodes,
+24× **V100S-PCIE-32GB**, 12 h walltime, no preemption, no per-user cap). Check load first —
+`squeue -p sched_mit_buehler_gpu` (jaime528's chained fleets often fill it). Fallbacks:
+`mit_normal_gpu` (6 h hard) or `mit_preemptable` (48 h, killable → needs `--requeue` +
+checkpoint/resume).
+
+**V100S gotchas (baked into the harness):**
+- **sm_70 → fp16, not bf16.** V100S has no bf16; pass `--dtype fp16` (the harness default).
+- **sm_70 torch.** CUDA-13 wheels dropped sm_70 ("no kernel image"). Use **torch 2.6.0+cu124**.
+  The lab already has it: env `/orcd/scratch/orcd/007/azhwang/envs/silkome-v100`
+  (py3.11 + torch 2.6.0+cu124 + fair-esm). Install trl/peft/datasets/accelerate **into that
+  env, on scratch** (home is 191/195 GB — never install there). Verify in a JOB (empty on the
+  login node): `python -c "import torch; print(torch.cuda.get_arch_list())"`.
+- Nodes rebuilt Dec 2026 → Rocky 8.10 / glibc 2.28 / driver 580.196; ignore any CentOS-7 /
+  glibc-2.17 lab guide.
+
+**Workflow** (sync + submit; don't edit on the login node; propose any scancel/deletion first):
+```bash
+# 0. from the laptop: push this branch, then pull on scratch
+ssh -o BatchMode=yes engaging 'cd /orcd/scratch/orcd/007/azhwang/silkome_design 2>/dev/null \
+  && git fetch && git checkout claude/admiring-fermat-ojg80m && git pull \
+  || git clone <repo-url> /orcd/scratch/orcd/007/azhwang/silkome_design'
+# sp_labels.parquet is gitignored (species-mean labels from ssdb_labels.py) -> rsync it over
+# rsync -e 'ssh engaging' sp_labels.parquet engaging:/orcd/scratch/orcd/007/azhwang/silkome_design/
+
+# 1. one-time: add trainer deps to the V100 env (on scratch)
+ssh -o BatchMode=yes engaging '/orcd/scratch/orcd/007/azhwang/envs/silkome-v100/bin/pip \
+  install "trl>=0.14" "peft>=0.13" "transformers>=4.48" "datasets>=3.0" accelerate'
+```
+
+**sbatch** (`train.sbatch`; absolute env python, no conda in batch shells):
 ```bash
 #!/bin/bash
-#SBATCH -J silk-grpo -p gpu --gres=gpu:1 -c 8 --mem=64G -t 12:00:00
-source ~/venvs/silk-train/bin/activate
-cd $SLURM_SUBMIT_DIR
-python3 train_student.py --data-path sp_labels.parquet --fold $1 \
-    --model Qwen/Qwen2.5-7B-Instruct --output-dir runs/fold$1
-# submit: for f in 0 1 2 3 4; do sbatch this.sbatch $f; done
+#SBATCH -J silk-grpo -p sched_mit_buehler_gpu -A mit_general
+#SBATCH --gres=gpu:1 -c 8 --mem=64G -t 12:00:00
+#SBATCH -o grpo_fold%a_%j.log --array=0-4
+cd /orcd/scratch/orcd/007/azhwang/silkome_design
+PY=/orcd/scratch/orcd/007/azhwang/envs/silkome-v100/bin/python
+$PY -c "import torch; print('arch', torch.cuda.get_arch_list())"   # expect sm_70 present
+$PY train_student.py --data-path sp_labels.parquet --fold $SLURM_ARRAY_TASK_ID \
+    --model Qwen/Qwen2.5-7B-Instruct --dtype fp16 \
+    --per-device-batch-size 1 --grad-accum 16 --num-generations 8 \
+    --output-dir runs/fold$SLURM_ARRAY_TASK_ID
+# submit: ssh -o BatchMode=yes engaging 'cd .../silkome_design && sbatch train.sbatch'
 ```
-Sizing: a 7–8B student with LoRA + vLLM rollouts fits on **one 24–40 GB GPU**; 80 GB gives
-headroom for G=16 and longer completions or a full fine-tune. If VRAM is tight, add
-`--per-device-batch-size 1 --grad-accum 16` and/or 4-bit base (bitsandbytes).
+Sizing on 32 GB V100S: a 7–8B student fits with **LoRA + fp16**, small per-device batch and
+high grad-accum (defaults above); drop `--num-generations` or add 4-bit base if OOM. vLLM on
+V100 needs `dtype=float16`; without vLLM, TRL falls back to HF generate (slower, fine). Then
+eval each fold's adapter (`eval_student.py --generate ... --dtype fp16`) and `--score`.
 
 ## Risks / expectations
 
