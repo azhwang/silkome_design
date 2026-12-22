@@ -1,8 +1,10 @@
 # Training package — sequence → toughness reasoning student (external GPU)
 
-**Status: scaffolded, not run.** This container has **no GPU** (4 CPU / 15 GB), and the
-teacher (GPT-5.5) is API-only, so the trained student must run on external hardware.
-Everything here except the GPU step is built and self-tested in this repo.
+**Status: scaffolded and CPU-dry-run-validated, not yet trained.** This claude.ai container
+has **no GPU** (4 CPU / 15 GB) and the teacher (GPT-5.5) is API-only, so the student trains
+on the **lab GPU node** (see "Running it on the lab GPU node" below). Everything except the
+GPU forward/backward is built and self-tested here; `--dry-run` exercises the full data +
+prompt + reward + scoring path on CPU.
 
 ## The target, stated honestly
 
@@ -33,11 +35,14 @@ revisit whether training is needed.)
 
 | File | Role |
 |---|---|
-| `build_training_data.py` | Emits `training_data.jsonl`: per-individual `idv, family, fold (5 family-grouped folds), toughness, toughness_norm∈[0,1], n_seqs, seq (longest MaSp), features`. |
-| `calibration_pilot.py` | `build_prompt()` / `anchors_for_family()` — the **shared** calibrated prompt builder the trainer calls each step (anchors drawn only from training families → no eval leakage). `--features {tools,raw}`. |
+| `train_student.py` | **GRPO trainer for one fold** (TRL `GRPOTrainer` + PEFT LoRA). `--dry-run` validates data+reward on CPU with no GPU libs. |
+| `eval_student.py` | **Generate on the held-out fold + score family-CV** (`--generate` / `--score`), directly comparable to ESM. `--dry-run` oracle-checks scoring. |
+| `build_training_data.py` | `build_fold_dataset(df, fold, k, features)` → leakage-safe per-fold `{prompt, ground_truth, split}` rows (used by both harnesses); also emits a flat `training_data.jsonl`. |
+| `calibration_pilot.py` | `build_prompt()` / `anchors_for_family(..., allowed_families=train)` — the **shared** calibrated prompt builder (anchors from training families only → no eval leakage). `--features {tools,raw}`. |
 | `toughness_reward.py` | `toughness_reward(completions, ground_truth)` = outcome accuracy (vs normalized toughness) + small format bonus. GRPO's group-relative advantage supplies the ranking pressure. |
 | `staged_grpo_rewards.py` | Underlying reward primitives (`outcome_accuracy_reward`, …). |
-| `species_model.py` / `llm_species_eval.py` | `family_folds()` + `score()` — the **eval**: family-CV within-fold Spearman + partial beyond n_seqs + family-wise permutation. Score the trained policy with the exact benchmark metric. |
+| `requirements-train.txt` | Pinned GPU-node deps (torch/trl/peft/transformers/vllm). Fresh venv on the node; not needed for dry-runs. |
+| `species_model.py` / `llm_species_eval.py` | `family_folds()` + `score()` — the **eval** metric, reused by `eval_student.py --score`. |
 
 ## Infra
 
@@ -55,49 +60,71 @@ revisit whether training is needed.)
 family-grouped folds. Note the imbalance: fold 0 is all Araneidae (134), fold 4 all
 Theridiidae (36), folds 1–3 are mixed small families — pick eval folds accordingly.
 
-**1. (Optional) SFT warm-start.** Distill calibrated teacher traces on the training folds
-(generate with a reasoning-saving variant of `calibration_pilot.py`), SFT the student on
-`prompt → <reasoning>…</reasoning><answer>{"toughness": …}</answer>`. This mainly teaches
-the output format and calibrated numeric range; GRPO does the rest. Skippable if the base
-model already follows the format.
+The harness is written and CPU-dry-run-validated: **`train_student.py`** (GRPO, one fold)
+and **`eval_student.py`** (generate on the held-out fold, then score family-CV). Both build
+their prompts/anchors/normalization from `build_training_data.build_fold_dataset()` — the
+same leakage-safe calibrated task the pilot validated (anchors from training families only;
+label min-max normalized on the **training** fold's range). The reward is `toughness_reward`.
 
-**2. GRPO.** Per training fold (hold its families out), for each individual build the
-calibrated prompt with `calibration_pilot.build_prompt(rep, anchors, features)` where
-`anchors = anchors_for_family(family, train_df, reps, tough, k)` — **train families only**.
-Sample G completions, reward with `toughness_reward`, optimize. Sketch (adapt to your TRL
-version):
-
-```python
-from trl import GRPOConfig, GRPOTrainer
-from toughness_reward import toughness_reward
-# dataset rows: {"prompt": <calibrated prompt>, "ground_truth": {"toughness": <norm label>}}
-cfg = GRPOConfig(num_generations=12, max_prompt_length=4096, max_completion_length=1024,
-                 learning_rate=1e-6, bf16=True, beta=0.02,  # KL to the ref policy
-                 per_device_train_batch_size=4, gradient_accumulation_steps=8)
-trainer = GRPOTrainer(model="Qwen/Qwen2.5-7B-Instruct", reward_funcs=toughness_reward,
-                      args=cfg, train_dataset=train_ds)   # + PEFT LoRA config
-trainer.train()
+**1. Smoke-test the wiring (CPU, seconds, no GPU libs):**
+```bash
+python3 train_student.py --dry-run --data-path sp_labels.parquet --fold 0
+python3 eval_student.py  --dry-run --data-path sp_labels.parquet --fold 0   # oracle rho=1.0
 ```
 
-`toughness_reward` reads the `ground_truth` dataset column via kwargs (TRL passes extra
-columns through), so wire the normalized label into that column.
+**2. (Optional) SFT warm-start.** Distill calibrated teacher traces on the training folds
+(a reasoning-saving variant of `calibration_pilot.py`) and SFT the student on
+`prompt → <reasoning>…</reasoning><answer>{"toughness": …}</answer>`. Teaches the format +
+calibrated range; GRPO does the rest. Skippable if the base model already follows the format.
 
-**3. Normalization (leakage).** `toughness_norm` in the dataset uses the *global* label
-range for convenience. For a strictly clean reward, renormalize per fold on the training
-families' min/max and keep the policy's target on that same range. The raw `toughness`
-column is included so you can.
-
-**4. Eval.** Run the trained policy (greedy or low-temp, calibrated prompt, anchors from
-train families) over the held-out fold's individuals, parse `<answer>` → one prediction
-per individual, assemble the OOF prediction vector across folds, then:
-
-```python
-from llm_species_eval import family_folds, score
-res = score(pred, y, z, family_folds(df), df.family.values)   # same metric as the benchmark
+**3. GRPO, per fold** (hold its families out; train all 5 for a full OOF vector):
+```bash
+for f in 0 1 2 3 4; do
+  python3 train_student.py --data-path sp_labels.parquet --fold $f \
+      --model Qwen/Qwen2.5-7B-Instruct --output-dir runs/fold$f
+done
 ```
+Defaults: LoRA r=16 (all-linear), G=12 generations, lr 1e-6, KL β=0.02, bf16, 2 epochs —
+all CLI-overridable. `toughness_reward` reads the `ground_truth` column via TRL's kwargs.
 
-Compare `res["rho_family_folds"]` / `partial_given_n_seqs` to ESM +0.33 / +0.29. Run the
-family-wise permutation (as in `species_model.py`) before claiming significance.
+**4. Eval + score** (same metric as every benchmark model):
+```bash
+for f in 0 1 2 3 4; do
+  python3 eval_student.py --generate --data-path sp_labels.parquet --fold $f \
+      --model Qwen/Qwen2.5-7B-Instruct --adapter runs/fold$f --out preds/fold$f.jsonl
+done
+python3 eval_student.py --score --data-path sp_labels.parquet --preds 'preds/fold*.jsonl'
+```
+Prints `rho_family_folds` / `partial_given_n_seqs` next to the bars (ESM +0.33, comp/tools
++0.26, null95 +0.23). Run the family-wise permutation (as in `species_model.py`) before
+claiming significance.
+
+## Running it on the lab GPU node
+
+**This claude.ai sandbox cannot reach internal lab hosts** (restricted egress, no cluster
+creds), so I can't SSH in and launch jobs directly. Two ways to run with my help:
+
+1. **You run it, I drive.** Clone this branch on the node, copy `sp_labels.parquet` there
+   (it's gitignored — it's the species-mean label file from `ssdb_labels.py`), install
+   `requirements-train.txt` in a fresh venv, and run the commands above. Paste logs/errors
+   back here and I'll debug and tune configs.
+2. **A Claude session on the node.** If you launch Claude Code *on* the lab node (or a login
+   node with the GPU partition reachable), that session has the GPU + filesystem and can run
+   the harness end to end. This repo + the scripts are all it needs.
+
+**SLURM** (adapt partition/account/VRAM):
+```bash
+#!/bin/bash
+#SBATCH -J silk-grpo -p gpu --gres=gpu:1 -c 8 --mem=64G -t 12:00:00
+source ~/venvs/silk-train/bin/activate
+cd $SLURM_SUBMIT_DIR
+python3 train_student.py --data-path sp_labels.parquet --fold $1 \
+    --model Qwen/Qwen2.5-7B-Instruct --output-dir runs/fold$1
+# submit: for f in 0 1 2 3 4; do sbatch this.sbatch $f; done
+```
+Sizing: a 7–8B student with LoRA + vLLM rollouts fits on **one 24–40 GB GPU**; 80 GB gives
+headroom for G=16 and longer completions or a full fine-tune. If VRAM is tight, add
+`--per-device-batch-size 1 --grad-accum 16` and/or 4-bit base (bitsandbytes).
 
 ## Risks / expectations
 

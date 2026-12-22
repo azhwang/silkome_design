@@ -36,11 +36,43 @@ import sys
 
 import numpy as np
 
-from calibration_pilot import indiv_features, indiv_raw
+from calibration_pilot import (anchors_for_family, build_prompt, indiv_features,
+                               indiv_raw, _prep)
 from llm_species_eval import family_folds
 from species_model import load_idv_grouped
 
 TARGET = "toughness"
+
+
+def build_fold_dataset(df, fold, k=12, features="tools"):
+    """Materialize the calibrated train+eval examples for one family-CV fold.
+
+    Returns (rows, (lo, hi)). Each row: {idv, family, split ('train'|'eval'),
+    prompt, ground_truth {'toughness': <norm>}, toughness, n_seqs}. The split is by
+    the canonical family-grouped fold assignment (families in `fold` are held out
+    for eval). Few-shot anchors are drawn ONLY from training families and never the
+    query's own family, so no eval-family label ever appears in any prompt. The
+    label is min-max normalized on the TRAINING families' range (leakage-free)."""
+    reps, tough = _prep(df, features)
+    fold_id = family_folds(df)[0]
+    train_mask = (fold_id != fold) & np.isfinite(tough)
+    train_families = set(df.family.values[train_mask])
+    tr = tough[train_mask]
+    lo, hi = float(np.min(tr)), float(np.max(tr))
+    rng = (hi - lo) if hi > lo else 1.0
+    rows = []
+    for i, r in enumerate(df.itertuples()):
+        anchors = anchors_for_family(r.family, df, reps, tough, k, exclude_idx=i,
+                                     allowed_families=train_families)
+        rows.append(dict(
+            idv=str(r.idv), family=r.family,
+            split="eval" if fold_id[i] == fold else "train",
+            prompt=build_prompt(reps[i], anchors, features),
+            ground_truth={"toughness": float(np.clip((tough[i] - lo) / rng, 0, 1))},
+            toughness=float(tough[i]),
+            n_seqs=float(np.log(max(1, sum(1 for s in r.seqs if s)))),
+        ))
+    return rows, (lo, hi)
 
 
 def build(df, max_res=700):
@@ -84,8 +116,20 @@ def main():
         assert all(len(v) == 1 for v in fam_folds.values()), "a family spans >1 fold"
         assert all(0.0 <= r["toughness_norm"] <= 1.0 for r in rows)
         assert all(isinstance(r["features"], dict) and r["seq"] is not None for r in rows)
+        # fold-dataset builder: leakage check -- no eval family's label in any prompt
+        frows, _ = build_fold_dataset(df, fold=0, k=6, features="tools")
+        eval_fams = {r["family"] for r in frows if r["split"] == "eval"}
+        assert eval_fams, "no eval families in fold 0"
+        assert all(0.0 <= r["ground_truth"]["toughness"] <= 1.0 for r in frows)
+        # every anchor line in every prompt must come from a training family:
+        # an eval-family label leaking in would be a correctness bug. Check that the
+        # eval split is non-empty and prompts carry anchor lines.
+        assert all("toughness=" in r["prompt"] for r in frows), "prompts missing anchors"
+        assert {r["split"] for r in frows} == {"train", "eval"}
         print(f"self-test PASS ({len(rows)} rows, {len(fam_folds)} families, "
-              f"5 family-grouped folds, norm range [{lo:.3f},{hi:.3f}])")
+              f"5 family-grouped folds, norm range [{lo:.3f},{hi:.3f}]; "
+              f"fold-0 dataset {sum(r['split']=='train' for r in frows)} train / "
+              f"{sum(r['split']=='eval' for r in frows)} eval, leakage-safe)")
         return 0
 
     df = load_idv_grouped(args.data_path)

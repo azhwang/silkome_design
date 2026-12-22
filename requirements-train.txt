@@ -1,0 +1,20 @@
+# GPU-node dependencies for train_student.py / eval_student.py (GRPO student).
+# NOT needed for the rest of the repo or for the --dry-run paths (those are CPU,
+# stdlib + numpy/pandas only). Install in a FRESH venv on the GPU node, matched to
+# that node's CUDA (see the repo's dependency-isolation note in CLAUDE.md).
+#
+# These are a known-good starting set; GRPO/vLLM APIs move, so after installing,
+# run `python3 train_student.py --dry-run ...` then a 1-step real smoke test
+# (--epochs 0.01) before the full run, and bump pins if the TRL API differs.
+
+torch>=2.4            # install the build matching the node's CUDA (e.g. cu121/cu124)
+transformers>=4.48
+trl>=0.14             # provides GRPOConfig / GRPOTrainer
+peft>=0.13            # LoRA
+accelerate>=1.0
+datasets>=3.0
+vllm>=0.6             # fast GRPO rollouts (optional but strongly recommended)
+bitsandbytes>=0.44    # optional: 4-bit base for tight VRAM
+scipy                 # eval scoring (spearmanr) -- already a repo dep
+pandas                # label parquet -- already a repo dep
+pyarrow               # parquet reader

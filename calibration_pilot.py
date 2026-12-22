@@ -109,10 +109,15 @@ def _render(rep, features):
     return f"features={json.dumps(rep)}"
 
 
-def anchors_for_family(fam, df, reps, tough, k, exclude_idx=None):
+def anchors_for_family(fam, df, reps, tough, k, exclude_idx=None, allowed_families=None):
     """k quantile-stratified anchor individuals drawn from families != fam.
-    Deterministic; spans the toughness range so the model sees the full scale."""
+    Deterministic; spans the toughness range so the model sees the full scale.
+    If allowed_families is given (e.g. the training families of a CV fold), anchors
+    are drawn only from it -- so a training prompt never shows an eval family's label."""
     mask = (df.family.values != fam) & np.isfinite(tough)
+    if allowed_families is not None:
+        allowed = set(allowed_families)
+        mask &= np.array([f in allowed for f in df.family.values])
     idx = np.where(mask)[0]
     if exclude_idx is not None:
         idx = idx[idx != exclude_idx]

@@ -185,16 +185,22 @@ Full roadmap (5 stages):
   a trainable open-weights model (GPT-5.5 is API-only). The reward arm is mostly
   ready (`staged_grpo_rewards.py`: `outcome_accuracy_reward` +
   `calibration_reward_grouped` target exactly correctness + compression).
-- **Training package for the sequence->toughness student: SCAFFOLDED
-  (external GPU).** `TRAINING.md` is the runbook. `build_training_data.py`
-  emits `training_data.jsonl` (per-individual: 5 family-grouped folds,
-  species-mean toughness + [0,1] norm, n_seqs, longest MaSp seq, 12 tool
-  features); `toughness_reward.py` wraps `outcome_accuracy_reward` into a
-  GRPO reward (accuracy + small format bonus, self-tested, monotone in
-  error); the calibrated prompt builder (`calibration_pilot.build_prompt` /
-  `anchors_for_family`, leakage-safe) is shared with training; eval reuses
-  `llm_species_eval.score` (same family-CV metric). No GPU here, so nothing
-  is trained; student = an open model (Qwen2.5-7B / Llama-3.1-8B), TRL GRPO.
+- **Training package for the sequence->toughness student: SCAFFOLDED +
+  CPU-DRY-RUN-VALIDATED (runs on the lab GPU node).** `TRAINING.md` is the
+  runbook (incl. SLURM/SSH and the access note: this sandbox can't reach
+  internal lab hosts, so training runs on the node). Harness:
+  `train_student.py` (TRL GRPOTrainer + PEFT LoRA, one family-CV fold,
+  `--dry-run` validates data+reward on CPU with no GPU libs) and
+  `eval_student.py` (`--generate` on the held-out fold then `--score` family-CV
+  via `llm_species_eval.score`, directly comparable to ESM; `--dry-run`
+  oracle-checks scoring). Both build leakage-safe per-fold prompts from
+  `build_training_data.build_fold_dataset()` (anchors from training families
+  only; label normalized on the training fold's range). `toughness_reward.py`
+  wraps `outcome_accuracy_reward` (accuracy + small format bonus, monotone).
+  `requirements-train.txt` pins the GPU-node deps. Bare `python3
+  train_student.py` / `eval_student.py` run a synthetic dry-run (in the
+  regression loop). Nothing trained yet; student = an open model
+  (Qwen2.5-7B / Llama-3.1-8B).
 - **Stage 4 (staged GRPO reward): SCAFFOLDED, not runnable yet.**
   `staged_grpo_rewards.py`'s reward functions are tested on synthetic
   examples. `call_prm_judge()` is an unimplemented stub — needed for Stage
@@ -256,7 +262,7 @@ your shell before running anything.
 
 ```bash
 # Regression-check every module (each has a __main__ demo/test)
-for f in grounding_checker orpo_pair_construction staged_grpo_rewards bio_tools trace_generation silk_regressor silk_tool_model fiber_label_eval species_model llm_species_eval species_trace_generation trace_gain_test benchmark_ceiling ssdb_labels calibration_pilot toughness_reward build_training_data; do
+for f in grounding_checker orpo_pair_construction staged_grpo_rewards bio_tools trace_generation silk_regressor silk_tool_model fiber_label_eval species_model llm_species_eval species_trace_generation trace_gain_test benchmark_ceiling ssdb_labels calibration_pilot toughness_reward build_training_data train_student eval_student; do
   python3 $f.py
 done
 
