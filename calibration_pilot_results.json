@@ -3,46 +3,72 @@
  "cv": "family",
  "labels": "species-mean",
  "n": 270,
- "coverage": 270,
- "k_anchors": 12,
- "n_samples": 1,
- "llm_calibrated": {
-  "rho_family_folds": 0.2581,
-  "rho_ci95": [
-   0.1234,
-   0.3714
-  ],
-  "partial_given_n_seqs": 0.229,
-  "partial_ci95": [
-   0.0973,
-   0.3514
-  ],
-  "pred_cv": 0.433,
-  "label_cv": 0.482
+ "k_anchors": {
+  "tools": 12,
+  "raw": 8
+ },
+ "calibrated_tools": {
+  "sample1": {
+   "rho": 0.2581,
+   "ci95": [
+    0.1322,
+    0.3723
+   ],
+   "partial": 0.229,
+   "pred_cv": 0.433
+  },
+  "sample2": {
+   "rho": 0.2744,
+   "ci95": [
+    0.1393,
+    0.383
+   ],
+   "partial": 0.2446,
+   "pred_cv": 0.432
+  },
+  "two_sample_avg": {
+   "rho": 0.2659,
+   "ci95": [
+    0.1355,
+    0.3829
+   ],
+   "partial": 0.2366,
+   "pred_cv": 0.428
+  },
+  "test_retest": 0.947
+ },
+ "calibrated_raw_sequence": {
+  "sample1": {
+   "rho": 0.2527,
+   "ci95": [
+    0.1137,
+    0.3704
+   ],
+   "partial": 0.2154,
+   "pred_cv": 0.546
+  }
  },
  "baselines_same_12_features": {
   "knn_k12": {
    "rho": 0.185,
-   "partial": 0.138,
-   "pred_cv": 0.18
+   "partial": 0.138
   },
   "knn_k20": {
    "rho": 0.207,
-   "partial": 0.169,
-   "pred_cv": 0.15
+   "partial": 0.169
   },
   "ridge": {
    "rho": 0.28,
-   "partial": 0.244,
-   "pred_cv": 0.24
+   "partial": 0.244
   }
  },
  "benchmark_bars": {
-  "tools_masp_66feat": 0.262,
-  "comp_masp": 0.258,
-  "esm_masp_35M": 0.328,
   "prior_llm_tools_2sample": 0.118,
+  "comp_masp": 0.258,
+  "tools_masp": 0.262,
+  "esm_masp_35M": 0.328,
   "family_null95": 0.23
  },
- "note": "1 sample/individual; anchors drawn only from other families (no fold leakage)."
+ "label_cv": 0.482,
+ "notes": "Anchors drawn only from other families (no fold leakage). Raw = longest MaSp seq (<=700 res), k=8."
 }

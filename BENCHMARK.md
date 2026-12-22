@@ -25,11 +25,16 @@ same-species measurements), **MaSp sequence predicts toughness across held-out f
 motif features, all passing a family-wise permutation test, with strain as a weaker second
 signal (composition +0.27); strength and E have no family-generalizable signal. (4) A
 reasoning LLM (GPT-5.5) prompted with the same sequences — with or without bioinformatics
-tool outputs or regression-model hints — **does not reach the regressor's accuracy**, and
-its one apparent tool-driven gain fails to replicate across independent samples. We argue
-the benchmark is currently **data-ceilinged**: scaling the embedding 19× (ESM-2 35M → 650M)
-does not help, and the limiting resources are the number of measured families and the
-within-species label noise, not model capacity or reasoning.
+tool outputs or regression-model hints — at first **does not reach the regressor's accuracy**,
+and its one apparent tool-driven gain fails to replicate. But (5) the failure is
+**miscalibration, not ignorance**: adding a few in-context other-family examples with their
+measured toughness lets a sequence-only reasoning prompt reach ρ ≈ +0.27 (test–retest +0.95),
+matching the composition/tools regressors — though it does not beat a linear model of the same
+features, nor ESM (+0.33), from features or from raw sequence. We argue the benchmark is
+currently **data-ceilinged**: scaling the embedding 19× (ESM-2 35M → 650M) does not help, and
+the limiting resources are the number of measured families and the within-species label noise.
+Reaching past the embedding bar via reasoning is a well-posed target for a trained student
+(scaffolded, unrun).
 
 ---
 
@@ -310,6 +315,52 @@ values over 270 individuals) and **biased** (strain median 29% vs 18% measured).
 
 ---
 
+## 8-cal. Result 5 — calibration closes most of the gap (`calibration_pilot.py`)
+
+The compression above is a *calibration* failure, not missing knowledge. We test the
+cheapest possible fix: give the model, in context, **K other-family spiders with their
+MaSp sequence-derived features and measured toughness**, then ask for a calibrated
+estimate. Anchors are drawn only from families other than the query's, and the query's
+family is always a held-out fold, so nothing from the test fold enters any prompt.
+Everything shown is a deterministic function of sequence, so this stays a sequence-only
+predictor. Toughness, family-held-out CV, species-mean labels [95% CI]; partial beyond
+n_seqs after the semicolon:
+
+| predictor | ρ | pred CV |
+|---|---|---|
+| prior prompted LLM (tools, 2-sample) | +0.12; +0.06 | 0.1–0.2 |
+| in-context KNN, same 12 features | +0.19–0.21; +0.14–0.17 | 0.15–0.18 |
+| **LLM calibrated, 12 features (2-sample avg)** | **+0.27 [+0.14,+0.38]; +0.24** | **0.43** |
+| LLM calibrated, raw MaSp sequence | +0.25 [+0.11,+0.37]; +0.22 | 0.55 |
+| ridge, same 12 features | +0.28; +0.24 | 0.24 |
+| composition / tools regressor | +0.26 / +0.26; +0.22 / +0.23 | — |
+| ESM-2 35M regressor | +0.33; +0.29 | — |
+
+**Findings.**
+- **Calibration roughly doubles the LLM and reaches the feature-regressor bar.** Family-CV
+  toughness goes from +0.12 to **+0.27** (partial +0.24), clearing the +0.23 family-wise
+  null and matching the composition/tools regressors (+0.26). The compression is fixed
+  (prediction CV 0.43 ≈ 0.48 measured, vs 0.1–0.2 before).
+- **It is now reproducible.** Two independent samples give +0.258 and +0.274 with
+  **test–retest ρ = +0.95** — versus +0.55–0.76 for the earlier uncalibrated traces. The
+  effect is structural, not a lucky draw.
+- **The LLM beats in-context KNN but not a linear model of the same features.** It sits at
+  ridge-on-12-features (+0.28), so with calibration the model behaves as an in-context
+  *regressor* on the features it is shown — it does not add signal beyond them.
+- **Raw sequence does not help.** Showing the longest raw MaSp sequence instead of the
+  12-feature summary gives +0.25 — no better, and still short of ESM (+0.33). The extra
+  +0.07 that ESM extracts comes from learned representations the prompted model does not
+  recover in context, from features *or* from raw sequence. (Caveat: the raw condition used
+  one truncated sequence and K = 8 anchors; a fuller raw presentation is untested.)
+
+**Takeaway.** Prompted reasoning-from-sequence, once calibrated, is a reliable predictor at
+the hand-feature/linear bar (ρ ≈ +0.27) but plateaus below the learned-embedding regressor.
+Reaching or beating ESM (+0.33) via reasoning is the motivation for **training** a student
+directly against the measured label (see `TRAINING.md`), where the policy can learn
+representations rather than regress fixed in-context features.
+
+---
+
 ## 8. Discussion
 
 **What is real.** Dragline **toughness** is predictable from MaSp sequence in a way that
@@ -326,13 +377,19 @@ than a 35M one, and amino-acid composition nearly matches both — so the bottle
 value, and empirically it adds none: it reaches at best the clade shortcut, copies the
 regressor when shown it, and its one tool-driven gain was noise.
 
-**Consequence for the reasoning-model program.** The preference-optimization and RL stages
-(ORPO/GRPO) were predicated on grounded reasoning out-predicting non-reasoning baselines.
-On the one target where a real signal exists, no LLM condition reaches the regressor bar, so
-there is nothing above the regressor to train the reasoning toward. Training is therefore
-**not justified on this benchmark as it stands**. The scaffolding (grounding checker,
-preference-pair construction, reward functions) is built and tested, but should not be run
-until a configuration beats the regressor — on this task or a better-powered one.
+**Consequence for the reasoning-model program.** Earlier in this work no prompted LLM
+condition reached the regressor bar, which left nothing above it to train toward. The
+calibration result (§8-cal) changes that: a calibrated, sequence-only reasoning prompt now
+**matches the composition/tools regressors** (ρ ≈ +0.27, test–retest +0.95), establishing a
+genuine reasoning predictor at the hand-feature bar — but it does **not** beat a linear model
+of the same features, nor ESM (+0.33), whether it reasons from features or from raw sequence.
+So the open question for training is sharp: can a student, optimized directly against the
+measured label, learn representations that carry it past the +0.33 embedding bar (the oracle
+cap) while keeping an interpretable, transferable rationale? That is now a well-posed target
+rather than a leap of faith, and it is what the training package (`TRAINING.md`,
+`build_training_data.py`, `toughness_reward.py`) is scaffolded for. It remains unrun: the
+teacher (GPT-5.5) is API-only and no GPU was available here, so the student (an open model)
+must train externally.
 
 **Limitations.**
 - **Power.** 26 families ≈ 26 effective units under family-CV; CIs are ≈ ±0.12. Effects
