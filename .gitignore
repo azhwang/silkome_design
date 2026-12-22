@@ -46,3 +46,5 @@ ge_labels.parquet
 *.out
 BENCHMARK.log
 calibration_pilot_traces*
+training_data*.jsonl
+calibration_*_traces*.jsonl

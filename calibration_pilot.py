@@ -61,6 +61,18 @@ CALIB_INSTRUCTIONS = (
     "motif/repeat features compare with the examples; do not just copy the nearest "
     "value. Match the real spread of the examples rather than guessing near the mean."
 )
+CALIB_INSTRUCTIONS_RAW = (
+    "You are a biophysics expert predicting the toughness of one spider's dragline "
+    f"silk fiber ({UNIT}) from the amino-acid sequence of a major ampullate spidroin "
+    "(MaSp) in that spider's silk-gland transcriptome. Reason from the sequence's "
+    "motif architecture (poly-alanine crystalline blocks, GGX / GPGXX elastic "
+    "repeats, proline content, spacer regions). Transcripts are partial, so length "
+    "reflects sequencing depth, not the protein.\n\n"
+    "Below are example spiders FROM OTHER FAMILIES, each with a MaSp sequence and "
+    "its measured dragline toughness. Use them to calibrate the scale, then estimate "
+    "the query spider's toughness. Reason from how the query's motif architecture "
+    "compares with the examples; match the real spread rather than guessing near the mean."
+)
 RESPONSE_FMT = (
     '\nRespond in exactly this format:\n<reasoning>\n...\n</reasoning>\n'
     '<answer>\n{"toughness": <float>}\n</answer>'
@@ -79,7 +91,25 @@ def indiv_features(seqs, cats):
     return {k: round(float(np.mean([v[k] for v in vecs])), 3) for k in keys}
 
 
-def anchors_for_family(fam, df, feats, tough, k, exclude_idx=None):
+def indiv_raw(seqs, cats, max_res=700):
+    """The individual's longest MaSp sequence (truncated to max_res residues) with
+    its category -- the raw-sequence representation. Pure function of sequence."""
+    m = masp_set(seqs, cats)
+    seqs_sorted = sorted(((s, c) for s, c in m if s), key=lambda x: -len(x[0]))
+    if not seqs_sorted:
+        return ("MaSp", "")
+    s, c = seqs_sorted[0]
+    return (c, s[:max_res])
+
+
+def _render(rep, features):
+    if features == "raw":
+        c, s = rep
+        return f"{c}, {len(s)} residues\n{s}"
+    return f"features={json.dumps(rep)}"
+
+
+def anchors_for_family(fam, df, reps, tough, k, exclude_idx=None):
     """k quantile-stratified anchor individuals drawn from families != fam.
     Deterministic; spans the toughness range so the model sees the full scale."""
     mask = (df.family.values != fam) & np.isfinite(tough)
@@ -90,15 +120,16 @@ def anchors_for_family(fam, df, feats, tough, k, exclude_idx=None):
     if len(order) == 0:
         return []
     picks = sorted({int(round(q * (len(order) - 1))) for q in np.linspace(0, 1, k)})
-    return [(feats[order[p]], float(tough[order[p]])) for p in picks]
+    return [(reps[order[p]], float(tough[order[p]])) for p in picks]
 
 
-def build_prompt(qfeat, anchors):
-    lines = [CALIB_INSTRUCTIONS, "", "Examples from other families:"]
-    for i, (f, y) in enumerate(anchors, 1):
-        lines.append(f"[{i}] features={json.dumps(f)} -> toughness={y:.3f}")
+def build_prompt(qrep, anchors, features="tools"):
+    instr = CALIB_INSTRUCTIONS_RAW if features == "raw" else CALIB_INSTRUCTIONS
+    lines = [instr, "", "Examples from other families:"]
+    for i, (rep, y) in enumerate(anchors, 1):
+        lines.append(f"[{i}] {_render(rep, features)}\n-> toughness={y:.3f}")
     lines += ["", "Query spider (predict its toughness on the same scale):",
-              f"features={json.dumps(qfeat)}", RESPONSE_FMT]
+              _render(qrep, features), RESPONSE_FMT]
     return "\n".join(lines)
 
 
@@ -113,10 +144,13 @@ def parse_answer(text):
 
 
 # ---------------------------------------------------------------------------
-def _prep(df):
+def _prep(df, features="tools"):
     tough = df[TARGET].to_numpy(float)
-    feats = [indiv_features(r.seqs, r.cats) for r in df.itertuples()]
-    return feats, tough
+    if features == "raw":
+        reps = [indiv_raw(r.seqs, r.cats) for r in df.itertuples()]
+    else:
+        reps = [indiv_features(r.seqs, r.cats) for r in df.itertuples()]
+    return reps, tough
 
 
 def done_keys(path):
@@ -131,23 +165,24 @@ def done_keys(path):
     return keys
 
 
-def run_batch(df, out, k=12, llm=call_llm, workers=8, limit=None, retries=4):
-    feats, tough = _prep(df)
+def run_batch(df, out, k=12, llm=call_llm, workers=8, limit=None, retries=4,
+              features="tools"):
+    reps, tough = _prep(df, features)
     anchors_cache = {}
     rows = list(df.itertuples())
     if limit:
         rows = rows[:limit]
     have = done_keys(out)
     todo = [(i, r) for i, r in enumerate(rows) if str(r.idv) not in have]
-    print(f"{len(have)} done, {len(todo)} to generate (k={k} anchors each)")
+    print(f"{len(have)} done, {len(todo)} to generate (k={k} anchors, features={features})")
     lock = threading.Lock()
     fh = open(out, "a")
 
     def work(i, r):
         fam = r.family
         if fam not in anchors_cache:
-            anchors_cache[fam] = anchors_for_family(fam, df, feats, tough, k)
-        prompt = build_prompt(feats[i], anchors_cache[fam])
+            anchors_cache[fam] = anchors_for_family(fam, df, reps, tough, k)
+        prompt = build_prompt(reps[i], anchors_cache[fam], features)
         last = None
         for attempt in range(retries):
             try:
@@ -226,8 +261,14 @@ def self_test():
     assert res["pred_cv"] is not None
     assert parse_answer('<answer>{"toughness": 0.3}</answer>') == 0.3
     assert parse_answer("no answer here") is None
+    # raw-sequence mode: prompt renders a sequence + the query family is excluded
+    reps_raw, _ = _prep(df, "raw")
+    fam0 = df.family.iloc[0]
+    a_raw = anchors_for_family(fam0, df, reps_raw, tough, 6)
+    p_raw = build_prompt(reps_raw[0], a_raw, features="raw")
+    assert "residues" in p_raw and "features=" not in p_raw, "raw prompt malformed"
     print(f"self-test PASS (mock family-CV rho={res['rho_family_folds']:+.3f}, "
-          f"coverage {res['coverage']}/{len(df)})")
+          f"coverage {res['coverage']}/{len(df)}; raw-mode prompt OK)")
 
 
 def main():
@@ -238,6 +279,9 @@ def main():
     ap.add_argument("--data-path", default="sp_labels.parquet")
     ap.add_argument("--out", default="calibration_pilot_traces.jsonl")
     ap.add_argument("--k", type=int, default=12, help="few-shot anchors per query")
+    ap.add_argument("--features", choices=["tools", "raw"], default="tools",
+                    help="anchor/query representation: 12 pooled tool features, or "
+                         "the longest raw MaSp sequence")
     ap.add_argument("--workers", type=int, default=8)
     ap.add_argument("--limit", type=int, default=None)
     args = ap.parse_args()
@@ -249,7 +293,8 @@ def main():
     df = load_idv_grouped(args.data_path)
     if args.run:
         t0 = time.time()
-        n_ok = run_batch(df, args.out, k=args.k, workers=args.workers, limit=args.limit)
+        n_ok = run_batch(df, args.out, k=args.k, workers=args.workers, limit=args.limit,
+                         features=args.features)
         print(f"generated ok={n_ok} in {time.time() - t0:.0f}s -> {args.out}")
     if args.score:
         res = score_jsonl(df, args.out)
