@@ -89,7 +89,6 @@ def main():
                     help="CPU: validate data+reward wiring without torch/trl")
     # GRPO / LoRA knobs (sane single-GPU defaults; tune per TRAINING.md)
     ap.add_argument("--num-generations", type=int, default=12)
-    ap.add_argument("--max-prompt-length", type=int, default=4096)
     ap.add_argument("--max-completion-length", type=int, default=1024)
     ap.add_argument("--learning-rate", type=float, default=1e-6)
     ap.add_argument("--beta", type=float, default=0.02, help="KL to reference policy")
@@ -127,7 +126,6 @@ def main():
     cfg = GRPOConfig(
         output_dir=args.output_dir,
         num_generations=args.num_generations,
-        max_prompt_length=args.max_prompt_length,
         max_completion_length=args.max_completion_length,
         learning_rate=args.learning_rate,
         beta=args.beta,
