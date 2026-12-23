@@ -169,6 +169,51 @@ high grad-accum (defaults above); drop `--num-generations` or add 4-bit base if 
 V100 needs `dtype=float16`; without vLLM, TRL falls back to HF generate (slower, fine). Then
 eval each fold's adapter (`eval_student.py --generate ... --dtype fp16`) and `--score`.
 
+## Validated on Engaging (smoke run, 2026-12-23)
+
+A 1-fold smoke (`--array=0 --export=ALL,EPOCHS=0.3,NGEN=4`) ran to completion on
+node1230-c1 (job 34163762): **11 steps in 983 s, `saved adapter -> runs/fold0`**.
+Confirmed working: sm_70 kernels, fp16 base (14.2 GiB), fp32 LoRA adapters (40.4M),
+generation -> reward -> backward -> adapter save.
+
+Observed metrics (untrained base, NGEN=4): `reward` 0.28-0.78, `reward_std`
+0.26-0.45, `frac_reward_zero_std` **0** (every group carries gradient signal),
+`completions/mean_length` 225-276 with <=12% clipped at 512, `step_time` 73-93 s
+(avg 89), `kl` ~1.5e-5, `grad_norm` ~0.22 (stable).
+
+**Throughput.** One optimizer step = `PDBS x GA` = 16 completions regardless of
+NGEN, so step time is ~89 s either way and total cost scales as
+`prompts x epochs x NGEN / 16` steps. At NGEN=8, 2 epochs: fold 0 (136 train
+prompts) ~136 steps ~3.4 h; the largest folds (~237) ~237 steps ~5.9 h. Both fit
+the 12 h walltime, and the 5 folds run concurrently as an array -- **vLLM is not
+required**.
+
+**Learning rate.** `kl` ~1e-5 after 11 steps at `lr=1e-6` means the policy barely
+moved. LoRA tolerates a higher LR than full fine-tuning, so the real run should
+raise it (`LR=5e-6` env knob in `train.sbatch`) and watch that `kl` grows into the
+1e-3..1e-2 range without `reward_std` collapsing.
+
+### Five failures hit on the first real run (all fixed in-repo)
+
+1. **trl 1.20 dropped `GRPOConfig.max_prompt_length`** -> removed (prompts are
+   ~5.9k chars, nothing to truncate).
+2. **fp32 weights.** `GRPOConfig(fp16=True)` only enables autocast; TRL loaded
+   Qwen-7B at fp32 (~28.4 of 31.7 GiB) -> `train_student.py` now loads the base at
+   `dtype=float16` itself and upcasts LoRA params to fp32.
+3. **Hub kernels.** `set_use_kernels()` -> `kernelize()` fetches
+   `kernels-community/rotary` and raises on unverified publisher trust.
+   `USE_HUB_KERNELS=NO` gates only a different helper, so `disable_hub_kernels()`
+   replaces `kernelize` with a no-op. Deliberately NOT fixed with
+   `trust_remote_code=True`, which would execute third-party code on lab nodes.
+4. **Activation memory** -> gradient checkpointing on by default, completions
+   capped at 512, `PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True`.
+5. **Buffered logs.** A running job's SLURM log stayed empty until it crashed,
+   making healthy runs look hung -> `PYTHONUNBUFFERED=1`.
+
+Note: transformers warns that `gradient_checkpointing`/`_kwargs` are deprecated in
+favour of `activation_checkpointing`; still honoured, worth renaming under a
+version guard eventually.
+
 ## Risks / expectations
 
 - **Ceiling:** +0.33 is the oracle cap; a win is *reaching* it via reasoning, and the

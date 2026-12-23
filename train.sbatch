@@ -29,6 +29,7 @@ FOLD="${SLURM_ARRAY_TASK_ID:-0}"
 "$PY" train_student.py --data-path sp_labels.parquet --fold "$FOLD" \
     --model "${MODEL:-Qwen/Qwen2.5-7B-Instruct}" --dtype fp16 \
     --per-device-batch-size "${PDBS:-1}" --grad-accum "${GA:-16}" \
+    --learning-rate "${LR:-1e-6}" \
     --num-generations "${NGEN:-8}" --epochs "${EPOCHS:-2.0}" \
     --max-completion-length "${MAXCOMP:-512}" ${QUANT:+--load-4bit} \
     --output-dir "runs/fold$FOLD"

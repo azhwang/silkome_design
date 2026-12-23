@@ -206,8 +206,19 @@ Full roadmap (5 stages):
   examples. `call_prm_judge()` is an unimplemented stub — needed for Stage
   3 of the reward schedule (not to be confused with pipeline Stage 3/ORPO;
   the staged reward schedule's own stages 1-4 are internal to that file).
-- **No training has been run.** No SFT, ORPO, or GRPO training has been
-  executed. Everything above is data/reward pipeline scaffolding.
+- **GRPO student: pipeline VALIDATED on real GPUs (smoke run), full run not yet
+  done.** On MIT Engaging (`sched_mit_buehler_gpu`, V100S-32GB, node1230-c1), a
+  1-fold smoke of `train.sbatch` (EPOCHS=0.3, NGEN=4) ran 11 steps in 983 s and
+  saved a LoRA adapter. Generation -> `toughness_reward` -> backward -> save all
+  work. Reward 0.28-0.78 (std 0.26-0.45), `frac_reward_zero_std` 0 (every group
+  carries signal), step ~89 s, kl ~1.5e-5 (policy barely moves at lr 1e-6 -> raise
+  via the `LR` env knob). Projected full run: ~3.4-5.9 h per fold at NGEN=8 x 2
+  epochs, 5 folds concurrently, inside the 12 h walltime -- **no vLLM needed**.
+  Five real bugs were fixed to get there (trl 1.20 API drift, fp32 weight loading,
+  Hub-kernel trust failure, activation memory, buffered logs) -- all documented in
+  `TRAINING.md`. **No full training run, and no eval of a trained student, yet**;
+  `eval_student.py --generate` has not been exercised on a GPU.
+- **No SFT or ORPO training has been run.**
 - **Benchmark write-up: DRAFTED.** `BENCHMARK.md` (repo root) is a working
   draft of the benchmark paper: abstract, motivation, data + SSDB
   species-mean denoising + the retracted-`pre_*` hygiene note, the
