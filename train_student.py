@@ -23,6 +23,7 @@ The heavy stack (torch/trl/peft/transformers) is imported ONLY for a real run, s
         --model Qwen/Qwen2.5-7B-Instruct --output-dir runs/fold0
 """
 import argparse
+import inspect
 import sys
 
 from build_training_data import build_fold_dataset
@@ -128,7 +129,7 @@ def main():
     train_ds = Dataset.from_list(
         [{"prompt": r["prompt"], "ground_truth": r["ground_truth"]} for r in train_rows])
 
-    cfg = GRPOConfig(
+    cfg_kwargs = dict(
         output_dir=args.output_dir,
         num_generations=args.num_generations,
         max_completion_length=args.max_completion_length,
@@ -145,6 +146,16 @@ def main():
         save_strategy="epoch",
         report_to=[],
     )
+    # Transformers' Hub "kernels" integration kernelize()s the model at train start,
+    # fetching e.g. kernels-community/rotary, and hard-fails when it cannot verify
+    # publisher trust. We do not need fused Hub kernels (stock PyTorch rotary is fine),
+    # and enabling trust_remote_code would execute third-party code on the cluster, so
+    # turn the integration off via whichever knob this transformers/TRL version exposes.
+    _cfg_params = set(inspect.signature(GRPOConfig).parameters)
+    for _key, _val in (("use_kernels", False), ("kernels_mode", None)):
+        if _key in _cfg_params:
+            cfg_kwargs[_key] = _val
+    cfg = GRPOConfig(**cfg_kwargs)
     lora = LoraConfig(r=args.lora_r, lora_alpha=2 * args.lora_r, task_type="CAUSAL_LM",
                       target_modules="all-linear")
     qconf = None
