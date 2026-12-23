@@ -21,6 +21,7 @@ run on CPU with nothing installed.
 import argparse
 import glob
 import json
+import time
 import sys
 
 import numpy as np
@@ -48,12 +49,17 @@ def generate(df, fold, model_name, adapter, k, features, out, max_new=640, dtype
 
     td = torch.float16 if dtype == "fp16" else torch.bfloat16  # V100S (sm_70): fp16 only
     tok = AutoTokenizer.from_pretrained(model_name)
-    model = AutoModelForCausalLM.from_pretrained(
-        model_name, torch_dtype=td, device_map="auto")
+    try:                      # transformers >=5 renamed torch_dtype -> dtype
+        model = AutoModelForCausalLM.from_pretrained(
+            model_name, dtype=td, device_map="auto")
+    except TypeError:
+        model = AutoModelForCausalLM.from_pretrained(
+            model_name, torch_dtype=td, device_map="auto")
     if adapter:
         model = PeftModel.from_pretrained(model, adapter)
     model.eval()
     rows = _eval_rows(df, fold, k, features)
+    t0, parsed = time.time(), 0
     with open(out, "w") as fh:
         for n, r in enumerate(rows, 1):
             msgs = [{"role": "user", "content": r["prompt"]}]
@@ -74,10 +80,17 @@ def generate(df, fold, model_name, adapter, k, features, out, max_new=640, dtype
             with torch.no_grad():
                 gen = model.generate(**enc, max_new_tokens=max_new, do_sample=False)
             text = tok.decode(gen[0, plen:], skip_special_tokens=True)
+            _pred = parse_answer(text)
+            parsed += _pred is not None
             fh.write(json.dumps(dict(idv=r["idv"], family=r["family"], fold=fold,
-                                     pred=parse_answer(text))) + "\n")
-            if n % 10 == 0:
-                print(f"  fold {fold}: {n}/{len(rows)}")
+                                     pred=_pred)) + "\n")
+            fh.flush()
+            if n == 1 or n % 5 == 0:
+                el = time.time() - t0
+                eta = el / n * (len(rows) - n) / 60
+                print(f"  fold {fold}: {n}/{len(rows)}  "
+                      f"{el/n:.1f}s/item  ETA {eta:.0f} min  "
+                      f"parsed={parsed}/{n}")
     print(f"wrote {len(rows)} predictions -> {out}")
 
 
