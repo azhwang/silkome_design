@@ -216,8 +216,13 @@ Full roadmap (5 stages):
   epochs, 5 folds concurrently, inside the 12 h walltime -- **no vLLM needed**.
   Five real bugs were fixed to get there (trl 1.20 API drift, fp32 weight loading,
   Hub-kernel trust failure, activation memory, buffered logs) -- all documented in
-  `TRAINING.md`. **No full training run, and no eval of a trained student, yet**;
-  `eval_student.py --generate` has not been exercised on a GPU.
+  `TRAINING.md`. **Eval path also validated on GPU** (job 34186897): all 134
+  held-out fold-0 individuals generated in ~28 min, `coverage 134/134` -- the base
+  Qwen-7B follows the `<answer>` contract perfectly, so **no SFT warm-start is
+  needed**. Its `pred_cv 0.207` vs label CV 0.48 is the pre-training baseline (same
+  compression pathology that calibration fixed in GPT-5.5); watch pred_cv climb
+  toward 0.4-0.5 with rho during training. **No full training run yet** (rho 0.013
+  from that smoke adapter is meaningless -- 0.3 epochs, one fold).
 - **No SFT or ORPO training has been run.**
 - **Benchmark write-up: DRAFTED.** `BENCHMARK.md` (repo root) is a working
   draft of the benchmark paper: abstract, motivation, data + SSDB

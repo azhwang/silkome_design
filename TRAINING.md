@@ -181,6 +181,20 @@ Observed metrics (untrained base, NGEN=4): `reward` 0.28-0.78, `reward_std`
 `completions/mean_length` 225-276 with <=12% clipped at 512, `step_time` 73-93 s
 (avg 89), `kl` ~1.5e-5, `grad_norm` ~0.22 (stable).
 
+**Eval path validated (job 34186897).** `eval.sbatch --array=0` generated all 134
+held-out fold-0 individuals in ~28 min (~13 s each) and scored:
+`coverage 134/134`, `rho 0.013`, `pred_cv 0.207`. Read it as:
+
+* **Format following is perfect** -- every completion yielded a parseable
+  `<answer>{"toughness": ...}</answer>`, so **no SFT warm-start is needed**.
+* `rho ~0` is expected and carries no information: a 0.3-epoch adapter is
+  effectively the base model, scored on one fold.
+* **`pred_cv 0.207` vs label CV 0.48 is the pre-training baseline**: the untrained
+  student compresses its predictions toward the mean, the same pathology seen in
+  uncalibrated GPT-5.5 (CV 0.1-0.2) that few-shot calibration fixed (CV 0.43).
+  If GRPO is working, pred_cv should climb toward ~0.4-0.5 as rho rises; if rho
+  rises while pred_cv stays ~0.2, be suspicious of a shortcut.
+
 **Throughput.** One optimizer step = `PDBS x GA` = 16 completions regardless of
 NGEN, so step time is ~89 s either way and total cost scales as
 `prompts x epochs x NGEN / 16` steps. At NGEN=8, 2 epochs: fold 0 (136 train
