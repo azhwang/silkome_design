@@ -48,3 +48,9 @@ BENCHMARK.log
 calibration_pilot_traces*
 training_data*.jsonl
 calibration_*_traces*.jsonl
+
+# SLURM job logs and training outputs (produced on the GPU node)
+grpo_fold*.log
+eval_fold*.log
+runs/
+preds/
