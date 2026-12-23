@@ -19,8 +19,17 @@ export TMPDIR="$S/tmp" HF_HOME="$S/hf"
 export USE_HUB_KERNELS=NO   # do not fetch/execute fused kernels from the HF Hub
 export PYTHONUNBUFFERED=1   # stream prints to the SLURM log instead of buffering
 FOLD="${SLURM_ARRAY_TASK_ID:-0}"
+# Resolve the adapter: a fold killed at the walltime during epoch 2 has no top-level
+# adapter (trainer.save_model never ran) but does have save_strategy=epoch
+# checkpoints, so fall back to the newest checkpoint-N rather than failing.
+A="runs/fold$FOLD"
+if [ ! -f "$A/adapter_config.json" ]; then
+    C=$(ls -d "$A"/checkpoint-* 2>/dev/null | sort -V | tail -1)
+    if [ -n "$C" ]; then A="$C"; else echo "no adapter under runs/fold$FOLD" >&2; exit 1; fi
+fi
+echo "fold $FOLD using adapter: $A"
 "$PY" eval_student.py --generate --data-path sp_labels.parquet --fold "$FOLD" \
-    --model "${MODEL:-Qwen/Qwen2.5-7B-Instruct}" --adapter "runs/fold$FOLD" \
+    --model "${MODEL:-Qwen/Qwen2.5-7B-Instruct}" --adapter "$A" \
     --dtype fp16 --out "preds/fold$FOLD.jsonl"
 # When all folds are done, score the full out-of-fold vector (fast, CPU, login node):
 #   ssh -o BatchMode=yes engaging 'cd '"$S"'/silkome_design && '"$PY"' \
