@@ -23,7 +23,13 @@ FOLD="${SLURM_ARRAY_TASK_ID:-0}"
 # adapter (trainer.save_model never ran) but does have save_strategy=epoch
 # checkpoints, so fall back to the newest checkpoint-N rather than failing.
 A="runs/fold$FOLD"
-if [ ! -f "$A/adapter_config.json" ]; then
+# ADAPTER_MODE=epoch1 forces the FIRST epoch checkpoint on every fold, so all folds
+# are evaluated after an identical amount of training even when some folds complete
+# epoch 2 and others are killed at the walltime.
+if [ "${ADAPTER_MODE:-}" = "epoch1" ]; then
+    C=$(ls -d "$A"/checkpoint-* 2>/dev/null | sort -V | head -1)
+    if [ -n "$C" ]; then A="$C"; else echo "no checkpoint under runs/fold$FOLD" >&2; exit 1; fi
+elif [ ! -f "$A/adapter_config.json" ]; then
     C=$(ls -d "$A"/checkpoint-* 2>/dev/null | sort -V | tail -1)
     if [ -n "$C" ]; then A="$C"; else echo "no adapter under runs/fold$FOLD" >&2; exit 1; fi
 fi
