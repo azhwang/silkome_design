@@ -189,14 +189,37 @@ def main():
             bnb_4bit_use_double_quant=True, bnb_4bit_compute_dtype=torch.float16)
     _patched = disable_hub_kernels()
     print(f"Hub kernels disabled via no-op kernelize in: {_patched}")
+
+    # Load the base model in half precision OURSELVES. GRPOConfig(fp16=True) only turns
+    # on autocast; it does NOT set the weight dtype, so letting TRL load by name gives an
+    # fp32 7B (~28.4 GiB) that cannot fit a 32 GB V100S -- the cause of the first OOMs.
+    import torch
+    from transformers import AutoModelForCausalLM
+    _td = torch.float16 if args.dtype == "fp16" else torch.bfloat16
+    try:                      # transformers >=5 renamed torch_dtype -> dtype
+        base = AutoModelForCausalLM.from_pretrained(args.model, dtype=_td, **(
+            {"quantization_config": qconf} if qconf is not None else {}))
+    except TypeError:
+        base = AutoModelForCausalLM.from_pretrained(args.model, torch_dtype=_td, **(
+            {"quantization_config": qconf} if qconf is not None else {}))
+    _gb = sum(p.numel() * p.element_size() for p in base.parameters()) / 1024 ** 3
+    print(f"base model dtype={next(base.parameters()).dtype}, weights={_gb:.1f} GiB")
+
     trainer = GRPOTrainer(
-        model=args.model,
+        model=base,
         reward_funcs=make_reward_fn(),
         args=cfg,
         train_dataset=train_ds,
         peft_config=lora,
-        quantization_config=qconf,
     )
+    # Keep the trainable LoRA params in fp32 so the fp16 GradScaler can unscale them
+    # (the standard QLoRA arrangement: half-precision base, full-precision adapters).
+    _n = 0
+    for _p in trainer.model.parameters():
+        if _p.requires_grad:
+            _p.data = _p.data.float()
+            _n += _p.numel()
+    print(f"trainable LoRA params upcast to fp32: {_n/1e6:.1f}M")
     print(f"training fold {args.fold}: {len(train_rows)} prompts, model {args.model}, "
           f"label range [{lo:.3f},{hi:.3f}] -> {args.output_dir}")
     trainer.train()
