@@ -16,6 +16,7 @@ S=/orcd/scratch/orcd/007/azhwang
 cd "$S/silkome_design"
 PY="$S/envs/silkome-v100/bin/python"
 export TMPDIR="$S/tmp" HF_HOME="$S/hf"
+export USE_HUB_KERNELS=NO   # do not fetch/execute fused kernels from the HF Hub
 FOLD="${SLURM_ARRAY_TASK_ID:-0}"
 "$PY" eval_student.py --generate --data-path sp_labels.parquet --fold "$FOLD" \
     --model "${MODEL:-Qwen/Qwen2.5-7B-Instruct}" --adapter "runs/fold$FOLD" \

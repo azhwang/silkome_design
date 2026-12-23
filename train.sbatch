@@ -19,6 +19,7 @@ S=/orcd/scratch/orcd/007/azhwang
 cd "$S/silkome_design"
 PY="$S/envs/silkome-v100/bin/python"
 export TMPDIR="$S/tmp" HF_HOME="$S/hf"      # keep tmp + model cache OFF the full home dir
+export USE_HUB_KERNELS=NO   # do not fetch/execute fused kernels from the HF Hub
 export PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True   # 32 GB V100S: reduce fragmentation
 mkdir -p "$TMPDIR" "$HF_HOME"
 FOLD="${SLURM_ARRAY_TASK_ID:-0}"
