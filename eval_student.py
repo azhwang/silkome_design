@@ -38,7 +38,7 @@ def _eval_rows(df, fold, k, features):
     return [r for r in rows if r["split"] == "eval"]
 
 
-def generate(df, fold, model_name, adapter, k, features, out, max_new=1024, dtype="fp16"):
+def generate(df, fold, model_name, adapter, k, features, out, max_new=640, dtype="fp16"):
     import torch
     from peft import PeftModel
     from transformers import AutoModelForCausalLM, AutoTokenizer
@@ -57,11 +57,23 @@ def generate(df, fold, model_name, adapter, k, features, out, max_new=1024, dtyp
     with open(out, "w") as fh:
         for n, r in enumerate(rows, 1):
             msgs = [{"role": "user", "content": r["prompt"]}]
-            ids = tok.apply_chat_template(msgs, add_generation_prompt=True,
-                                          return_tensors="pt").to(model.device)
+            # Newer transformers return a BatchEncoding here (return_dict defaults to
+            # True), older ones a bare tensor; handle both and always pass the
+            # attention mask through to generate().
+            try:
+                enc = tok.apply_chat_template(msgs, add_generation_prompt=True,
+                                              return_tensors="pt", return_dict=True)
+            except TypeError:
+                enc = {"input_ids": tok.apply_chat_template(
+                    msgs, add_generation_prompt=True, return_tensors="pt")}
+            if hasattr(enc, "to"):
+                enc = enc.to(model.device)
+            else:
+                enc = {k: v.to(model.device) for k, v in enc.items()}
+            plen = enc["input_ids"].shape[1]
             with torch.no_grad():
-                gen = model.generate(ids, max_new_tokens=max_new, do_sample=False)
-            text = tok.decode(gen[0, ids.shape[1]:], skip_special_tokens=True)
+                gen = model.generate(**enc, max_new_tokens=max_new, do_sample=False)
+            text = tok.decode(gen[0, plen:], skip_special_tokens=True)
             fh.write(json.dumps(dict(idv=r["idv"], family=r["family"], fold=fold,
                                      pred=parse_answer(text))) + "\n")
             if n % 10 == 0:
