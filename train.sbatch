@@ -32,4 +32,5 @@ FOLD="${SLURM_ARRAY_TASK_ID:-0}"
     --learning-rate "${LR:-1e-6}" \
     --num-generations "${NGEN:-8}" --epochs "${EPOCHS:-2.0}" \
     --max-completion-length "${MAXCOMP:-512}" ${QUANT:+--load-4bit} \
+    ${GENBATCH:+--generation-batch-size $GENBATCH} \
     --output-dir "runs/fold$FOLD"

@@ -124,6 +124,12 @@ def main():
     # --- memory: a 7B + rollout KV-cache + 152k-vocab loss does NOT fit 32 GB raw ---
     ap.add_argument("--grad-checkpointing", action=argparse.BooleanOptionalAction, default=True,
                     help="trade compute for memory; required to fit a 7B on a 32 GB V100S")
+    ap.add_argument("--generation-batch-size", type=int, default=None,
+                    help="completions prefilled at once during rollout. On V100 (sm_70) "
+                         "SDPA falls back to the math backend, which materializes the "
+                         "full LxL attention matrix, so the rollout prefill is the OOM "
+                         "spike; set this below PDBS*GA to chunk it without changing the "
+                         "effective optimizer batch.")
     ap.add_argument("--load-4bit", action="store_true",
                     help="QLoRA 4-bit base (needs bitsandbytes); further cut if fp16+checkpointing OOMs")
     args = ap.parse_args()
@@ -177,6 +183,8 @@ def main():
     for _key, _val in (("use_kernels", False), ("kernels_mode", None)):
         if _key in _cfg_params:
             cfg_kwargs[_key] = _val
+    if args.generation_batch_size and "generation_batch_size" in _cfg_params:
+        cfg_kwargs["generation_batch_size"] = args.generation_batch_size
     cfg = GRPOConfig(**cfg_kwargs)
     lora = LoraConfig(r=args.lora_r, lora_alpha=2 * args.lora_r, task_type="CAUSAL_LM",
                       target_modules="all-linear")
