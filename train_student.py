@@ -23,6 +23,7 @@ The heavy stack (torch/trl/peft/transformers) is imported ONLY for a real run, s
         --model Qwen/Qwen2.5-7B-Instruct --output-dir runs/fold0
 """
 import argparse
+import importlib
 import inspect
 import sys
 
@@ -40,6 +41,27 @@ def _completion_text(c):
     if isinstance(c, dict):
         return c.get("content", "")
     return str(c)
+
+
+def disable_hub_kernels():
+    """Stop transformers fetching fused kernels from the HF Hub at model init.
+
+    transformers' set_use_kernels() calls kernelize(), which resolves kernel repos
+    (e.g. kernels-community/rotary) from the Hub and raises when it cannot verify
+    publisher trust. The error suggests trust_remote_code=True, which would download
+    and execute third-party kernel code on the cluster at every run, and the
+    USE_HUB_KERNELS=NO env var only gates a different helper. Stock PyTorch kernels
+    are fine for us, so replace kernelize() with a no-op wherever it is bound."""
+    patched = []
+    for modname in ("transformers.modeling_utils", "transformers.integrations.hub_kernels"):
+        try:
+            mod = importlib.import_module(modname)
+        except Exception:
+            continue
+        if hasattr(mod, "kernelize"):
+            mod.kernelize = lambda model=None, *a, **k: model
+            patched.append(modname.rsplit(".", 1)[-1])
+    return patched
 
 
 def make_reward_fn():
@@ -165,6 +187,8 @@ def main():
         qconf = BitsAndBytesConfig(
             load_in_4bit=True, bnb_4bit_quant_type="nf4",
             bnb_4bit_use_double_quant=True, bnb_4bit_compute_dtype=torch.float16)
+    _patched = disable_hub_kernels()
+    print(f"Hub kernels disabled via no-op kernelize in: {_patched}")
     trainer = GRPOTrainer(
         model=args.model,
         reward_funcs=make_reward_fn(),

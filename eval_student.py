@@ -43,6 +43,9 @@ def generate(df, fold, model_name, adapter, k, features, out, max_new=1024, dtyp
     from peft import PeftModel
     from transformers import AutoModelForCausalLM, AutoTokenizer
 
+    from train_student import disable_hub_kernels
+    disable_hub_kernels()  # same Hub-kernel trust failure hits model init here
+
     td = torch.float16 if dtype == "fp16" else torch.bfloat16  # V100S (sm_70): fp16 only
     tok = AutoTokenizer.from_pretrained(model_name)
     model = AutoModelForCausalLM.from_pretrained(
