@@ -60,9 +60,17 @@ def build_fold_dataset(df, fold, k=12, features="tools"):
     tr = tough[train_mask]
     lo, hi = float(np.min(tr)), float(np.max(tr))
     rng = (hi - lo) if hi > lo else 1.0
+    # The anchors shown in the prompt MUST be on the same scale as the reward's
+    # ground_truth, because the prompt tells the model to answer "on the same scale"
+    # as the anchors. Showing raw anchors while grading against the normalized label
+    # makes the reward gradeable only after the model learns a units conversion,
+    # which is what it then spends its capacity on. Normalize both with the training
+    # fold's lo/hi (eval-family labels never enter lo/hi or the anchor pool).
+    tough_n = np.clip((tough - lo) / rng, 0, 1)
+    tough_n[~np.isfinite(tough)] = np.nan
     rows = []
     for i, r in enumerate(df.itertuples()):
-        anchors = anchors_for_family(r.family, df, reps, tough, k, exclude_idx=i,
+        anchors = anchors_for_family(r.family, df, reps, tough_n, k, exclude_idx=i,
                                      allowed_families=train_families)
         rows.append(dict(
             idv=str(r.idv), family=r.family,
