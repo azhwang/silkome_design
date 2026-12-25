@@ -255,6 +255,38 @@ Full roadmap (5 stages):
   the newest epoch checkpoint, with `ADAPTER_MODE=epoch1` for uniform partial
   training. Five earlier failures and their fixes are in `TRAINING.md`.
 - **No SFT or ORPO training has been run.**
+- **Stacking the representations gains NOTHING (`ensemble_stack.py`): RUN.**
+  Unweighted rank-average ensembles (no fitted weights -> no leakage) of the
+  species-mean family-CV out-of-fold predictions. Control first: this scoring
+  path reproduces species_model.py's published numbers (esm +0.328 vs +0.331,
+  comp_masp +0.258 vs +0.265, tools_masp +0.262 vs +0.265). No ensemble beats
+  its best member on any target: toughness esm +0.328 -> esm+comp +0.329
+  (+0.001), strain comp +0.257 -> esm+comp +0.253 (-0.004), strength esm +0.140
+  -> +0.139, E ~0 throughout; adding tools_masp_gbm makes it worse (-0.014).
+  **Reading: ESM-2 subsumes composition and tool features** -- their errors are
+  correlated, so the toughness signal is low-dimensional (likely the
+  MaSp2/proline/poly-A axis that tracks clade). Numbers in
+  `ensemble_results.json`.
+- **Variance decomposition RECOMPUTED on the species-mean labels** (the figures
+  quoted in the ceiling bullet above and in BENCHMARK.md section 6 are from the
+  OLD raw per-individual target and are stale for the current benchmark).
+  Between-group variance share, denoised labels:
+
+  | target | family | genus | species | label CV | best model |
+  |---|---|---|---|---|---|
+  | strength | 0.17 | 0.52 | 0.98 | 0.41 | +0.14 |
+  | toughness | 0.26 | 0.61 | 0.99 | 0.48 | **+0.33** |
+  | E | 0.25 | 0.59 | 0.98 | 0.56 | ~0 |
+  | strain | **0.35** | 0.58 | 0.99 | 0.32 | +0.27 |
+
+  Denoising raised every share (family 0.07-0.09 -> 0.17-0.25 for strength/E;
+  species 0.73 -> ~0.99). Two live observations: **strain has the highest
+  between-family share (0.35) but not the highest rho**, so it may be
+  under-modeled; and **E has 0.25 between-family share yet every
+  representation scores ~0 at both family and genus level**, so E's
+  phylogenetic structure is apparently not MaSp-encoded -- a finding, not a
+  modeling gap. TODO: give `benchmark_ceiling.py` a species-mean option so
+  BENCHMARK.md section 6 can be updated reproducibly rather than from this note.
 - **Benchmark write-up: DRAFTED.** `BENCHMARK.md` (repo root) is a working
   draft of the benchmark paper: abstract, motivation, data + SSDB
   species-mean denoising + the retracted-`pre_*` hygiene note, the
