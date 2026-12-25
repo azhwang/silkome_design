@@ -267,6 +267,36 @@ Full roadmap (5 stages):
   correlated, so the toughness signal is low-dimensional (likely the
   MaSp2/proline/poly-A axis that tracks clade). Numbers in
   `ensemble_results.json`.
+- **ESM pooling choice does NOT matter (`embed_pooling.py`): RUN.** Tested 7
+  per-individual aggregations of the SAME ESM-2 35M embeddings (a different view
+  of one representation, not another correlated feature family), scored through
+  `species_model.run` so the RidgeCV/group-fold/permutation protocol is
+  identical. Embeddings were rebuilt from scratch here
+  (`esm_masp_esm2_t12_35M_UR50D.npz`, gitignored, ~8 min on 4 CPUs) and the
+  control reproduces the published number exactly: `esm_lenwmean` toughness
+  +0.33 [+0.19,+0.43], partial +0.29 vs committed +0.331/+0.291.
+
+  | pooling | toughness (partial) | strain (partial) |
+  |---|---|---|
+  | lenwmean (baseline) | **+0.33 (+0.29)** | +0.22 (+0.20) |
+  | mean | +0.32 (+0.28) | +0.22 (+0.19) |
+  | longest | +0.28 (+0.25) | +0.26 (+0.23) |
+  | top2 | +0.29 (+0.26) | +0.26 (+0.22) |
+  | maxpool | +0.28 (+0.23) | +0.20 (+0.17) |
+  | meanmax | +0.29 (+0.24) | +0.20 (+0.18) |
+  | bytype (MaSp1 (+) MaSp2) | +0.10 (+0.04) | +0.08 (+0.01) |
+
+  Family-wise null (95th of max rho over all 28 cells, 50 perms): +0.206.
+  **The existing length-weighted mean is already the best pooling for
+  toughness, and no variant reliably improves anything.** Two informative
+  details: `longest`-only is WORSE than averaging on toughness (+0.28 vs +0.33),
+  so pooling across all MaSp sequences adds signal rather than diluting the
+  dominant spidroin (the hypothesis that motivated this test -- refuted); and
+  `bytype` collapses, so splitting MaSp1 from MaSp2 hurts (many individuals lack
+  one type -> zero block, and the dimension doubles). Strain's nominal
+  `longest`/`top2` edge (+0.26 vs +0.22) has fully overlapping CIs and is the
+  best of 28 cells, so it is not claimable. Numbers in
+  `embed_pooling_results_family.json`.
 - **Variance decomposition RECOMPUTED on the species-mean labels** (the figures
   quoted in the ceiling bullet above and in BENCHMARK.md section 6 are from the
   OLD raw per-individual target and are stale for the current benchmark).
