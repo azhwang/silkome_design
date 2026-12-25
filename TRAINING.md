@@ -183,7 +183,8 @@ Observed metrics (untrained base, NGEN=4): `reward` 0.28-0.78, `reward_std`
 
 **Eval path validated (job 34186897).** `eval.sbatch --array=0` generated all 134
 held-out fold-0 individuals in ~28 min (~13 s each) and scored:
-`coverage 134/134`, `rho 0.013`, `pred_cv 0.207`. Read it as:
+`coverage 134/134`, `rho 0.013`, `pred_cv 0.207` (fold 0 only; the matched
+all-270 base number is +0.102, see the full-run result section). Read it as:
 
 * **Format following is perfect** -- every completion yielded a parseable
   `<answer>{"toughness": ...}</answer>`, so **no SFT warm-start is needed**.
@@ -273,15 +274,36 @@ offset cancels EXACTLY, and a rank transform of a reward already monotone in
 limiting factor and a rank/percentile reward would burn ~11 GPU-hours to
 reproduce this same number.
 
-**The actual constraint is base-model capability.** Untrained Qwen2.5-7B scores
-rho +0.013 in context on these very prompts, where calibrated GPT-5.5 scores
-+0.27. RL sharpens a capability the base model has; it cannot install one from
-136-237 prompts per fold. The cheap decisive test before any further training is
-to run `eval_student.py --generate` with NO adapter on a LARGER open base model
-(Qwen2.5-14B / 32B-Instruct) and see whether its in-context rho approaches +0.2.
-If it does, training has something to amplify and a run is justified; if it
-stays near 0, no reward design will help and the family-held-out ceiling
-(~+0.26 from 26 families) is the real wall.
+**The actual constraint is base-model capability -- now measured, not inferred.**
+Run with `ADAPTER=none` (no training, ~1 GPU-hour, 100% parse rate), on the same
+per-fold prompts and all 270 individuals:
+
+| base model (untrained) | rho | partial | pred_cv |
+|---|---|---|---|
+| Qwen2.5-7B-Instruct | +0.102 [-0.052, +0.243] | +0.102 | 0.326 |
+| Qwen2.5-14B-Instruct | +0.072 [-0.083, +0.216] | +0.076 | 0.324 |
+| (GRPO-trained 7B, for comparison) | +0.024 [-0.123, +0.158] | -0.002 | 0.317 |
+
+Both base CIs span zero. Two conclusions: the trained student does **not** beat
+its own untrained base, so GRPO sharpened nothing; and scaling 7B -> 14B does not
+help, so the gap to calibrated GPT-5.5 (+0.27) is not a parameter-count gap in
+this range. A 32B probe is a poor bet against a flat-to-declining trend (and
+needs `QUANT=1`, untested on sm_70). **No further RL on this benchmark is
+justified.**
+
+An earlier note in this file cited "+0.013" for the untrained 7B: that was fold 0
+ONLY and is superseded by the matched 270-individual number above.
+
+Reproduce with:
+
+```bash
+sbatch --export=ALL,MODEL=Qwen/Qwen2.5-7B-Instruct,ADAPTER=none,PREDS_DIR=preds_base7b eval.sbatch
+```
+
+**Recommendation for any future RL attempt, here or on another protein family:**
+run this base-model in-context check FIRST. It costs ~1 GPU-hour against ~50 for
+a 5-fold training run, and it answers the only question that matters before
+training -- whether the base model has a capability worth sharpening.
 
 ### Retracted first run (array 34201999)
 

@@ -36,9 +36,10 @@ the limiting resources are the number of measured families and the within-specie
 Finally, (6) **training does not rescue reasoning either**: a GRPO-trained 7B student
 (LoRA, one adapter per fold) reaches only ρ = +0.02 across held-out families, and fails to beat
 a constant prediction even on its own training prompts. The cause is base-model capability
-rather than reward design — the untrained 7B scores ρ = +0.01 in context where the calibrated
-frontier model scores +0.27, so RL has no signal to amplify, and ~200 prompts per fold cannot
-install the ability. The negative result for LLM reasoning therefore survives training, not
+rather than reward design: measured without training, untrained open models score ρ = +0.10 (7B)
+and +0.07 (14B) in context — CIs spanning zero — where the calibrated frontier model reaches
++0.27, and the trained student does not beat its own untrained base. Doubling the base does not
+close the gap, so this is not a parameter-count limit in that range. The negative result for LLM reasoning therefore survives training, not
 just prompting.
 
 ---
@@ -388,7 +389,8 @@ individuals and scored by the same function as every other predictor here.
 | predictor | family-CV rho | partial given n_seqs | pred CV |
 |---|---|---|---|
 | GRPO student (Qwen2.5-7B, 5 folds x 2 epochs) | **+0.024** [-0.123, +0.158] | -0.002 | 0.317 |
-| Untrained base model (fold 0 only) | +0.013 | +0.024 | 0.207 |
+| Untrained 7B base, in context | +0.102 [-0.052, +0.243] | +0.102 | 0.326 |
+| Untrained 14B base, in context | +0.072 [-0.083, +0.216] | +0.076 | 0.324 |
 | LLM calibrated, in context (Result 5) | +0.266 [+0.14, +0.38] | +0.237 | 0.43 |
 | Composition / tools ridge | +0.26 | — | — |
 | ESM-2 35M | **+0.328** | +0.29 | — |
@@ -416,11 +418,17 @@ advantage ordering identically. Reward shape is not the binding constraint here,
 and switching to a rank- or percentile-based reward would leave the gradient
 essentially unchanged (verifiable with `python3 toughness_reward.py`).
 
-The binding constraint is that the student has nothing to amplify. The
-*untrained* base model scores ρ = +0.013 in context on these same prompts, where
-calibrated GPT-5.5 reaches +0.27 — a 7B model simply does not read the
-anchor-to-query mapping. RL sharpens an existing capability; it does not install
-a missing one from ~136-237 prompts per fold.
+The binding constraint is the base model's ability to use the anchors at all. We
+measured this directly, with no training: on the same per-fold prompts and the
+same 270 individuals, the *untrained* 7B scores ρ = +0.102 [-0.052, +0.243] and
+the untrained 14B ρ = +0.072 [-0.083, +0.216] — both CIs spanning zero, against
++0.27 for calibrated GPT-5.5 at test–retest +0.95. Two conclusions follow.
+Training did not sharpen anything: the GRPO student (+0.024) does not beat its own
+untrained base (+0.102), point estimate lower with heavily overlapping CIs. And
+the gap to the frontier model is not a parameter-count gap in this range, since
+doubling the base does not help. RL amplifies a capability the base model has; at
+7-14B that capability is, within noise, absent, and ~136-237 prompts per fold
+cannot install it.
 
 **Reading.** Combined with Results 4 and 5, all three LLM routes are now
 measured: prompted reasoning reaches <= ~+0.20, in-context calibration reaches
@@ -469,10 +477,12 @@ continuing this line. First, the natural diagnosis — that an absolute-error re
 objective for a rank-scored benchmark — is **not** the explanation: GRPO standardizes advantages
 within a single-prompt group, so a constant offset cancels and a rank-based reward preserves the
 advantage ordering exactly. Reward redesign is not where the leverage is. Second, and this *is*
-the constraint, **RL amplifies a capability the base model already has**: the untrained 7B scores
-ρ = +0.01 in context where calibrated GPT-5.5 scores +0.27, so there was no signal to sharpen.
-The cheap decisive test before any further training run is whether a larger open base model reads
-the anchors in context *without* training; only if it does is RL worth the GPU time. Beyond that,
+the constraint, **RL amplifies a capability the base model already has**. We tested this without
+training: untrained open models score ρ = +0.10 (7B) and +0.07 (14B) in context, both CIs spanning
+zero, where calibrated GPT-5.5 scores +0.27 — and the trained student (+0.02) does not beat its own
+untrained base. Scaling 7B → 14B does not help, so the frontier gap is not about parameter count
+here. We recommend this base-model in-context check (one GPU-hour, no training) as the gate before
+any RL run on a benchmark like this one. Beyond that,
 with a family-held-out ceiling of ≈ +0.26 and only 26 families, more measured families — not a
 better training recipe — is the binding resource. The training
 package (`TRAINING.md`, `build_training_data.py`, `toughness_reward.py`,
@@ -493,8 +503,9 @@ for that retest.
 - **MaSp only; dragline only.** Other spidroins and silk types are not modeled.
 - **Training was run once, at one scale.** The GRPO result (§8-grpo) is a single 5-fold run
   at 2 epochs on a 7B model with LoRA. Its diagnostics argue base-model capability, not reward
-  design, is the limiting factor (the untrained 7B scores ρ = +0.01 in context) — but larger
-  open students are untested, and that is the one experiment that could overturn this result.
+  design, is the limiting factor (untrained 7B +0.10, untrained 14B +0.07 in context, both CIs
+  spanning zero, and the trained student below its own base) — but open models above 14B, SFT
+  warm-starting, and non-LoRA full fine-tuning remain untested.
 
 **Suggested framing for a paper.** A shortcut-controlled benchmark for sequence→fiber-mechanics
 prediction, with (i) explicit phylogenetic shortcut controls, (ii) a measurement-noise and

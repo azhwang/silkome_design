@@ -9,7 +9,7 @@
     "label_cv": 0.48
   },
   "base_model_untrained": {
-    "_comment": "Qwen2.5-7B-Instruct, no adapter, fold 0 only (job 34186897). Format contract followed 134/134, so no SFT warm-start was needed.",
+    "_comment": "SUPERSEDED by base_models_in_context (fold 0 only; kept for provenance).",
     "fold": 0,
     "coverage": "134/134",
     "rho_family_folds": 0.0133,
@@ -92,8 +92,32 @@
       }
     },
     "advantage_equivalence": "A GRPO group is num_generations completions of ONE prompt, sharing one target, so reward is monotone in |pred-target| and the advantage A=(r-mean)/std is computed within that group. Therefore a constant reward offset cancels EXACTLY (verified: advantages identical), and a rank-based reward preserves the advantage ordering (Spearman 1.0). Reward SHAPE is not the limiting factor, and a rank/percentile reward would not change the gradient. Checkable via `python3 toughness_reward.py`.",
-    "actual_cause": "The base model has no in-context signal to amplify. Untrained Qwen2.5-7B scores rho +0.013 on the same prompts where calibrated GPT-5.5 scores +0.27, so the 7B cannot read the anchor-to-query mapping at all; ~136-237 prompts per fold over 2 epochs of LoRA cannot install an ability the base model lacks, under any reward shape.",
+    "actual_cause": "RL did not improve on the untrained base. On matched data (all 270), untrained Qwen2.5-7B scores rho +0.102 and the GRPO student +0.024, so training sharpened nothing; and scaling the base to 14B gives +0.072, so the gap to calibrated GPT-5.5 (+0.27) does not close with parameters in this range. Both base CIs span zero, i.e. open models up to 14B read little or nothing from the in-context anchors that a frontier model reads reliably (test-retest +0.95). ~136-237 prompts per fold cannot install that ability under any reward shape.",
     "training_health": "Not an optimization failure: frac_reward_zero_std stayed 0 on every logged step, kl rose to 0.003-0.0097 at lr 5e-6, reward_std held at 0.2-0.47, all five adapters saved."
   },
-  "interpretation": "Of the three LLM routes tried, only in-context calibration of a frontier model (GPT-5.5, +0.27) reaches the regressor bar. GRPO on a 7B open model does not, and the diagnosis is base-model capability rather than reward design: the untrained 7B scores +0.013 in context, so there is nothing for RL to amplify. The decisive cheap test for any retest is whether a LARGER open base model reads the signal in context (no training needed); only if it does is another training run justified."
+  "interpretation": "Of the LLM routes tried, only in-context calibration of a frontier model (GPT-5.5, +0.27) reaches the regressor bar. Open models do not: 7B +0.10 and 14B +0.07 in context (CIs spanning 0), and GRPO training the 7B yields +0.02, below its own untrained base. The limiting factor is the base model's ability to use the anchors, not reward design and not parameter count in the 7-14B range; with a family-held-out ceiling near +0.26 from 26 families there is also little signal to RL against. Further ORPO/GRPO work on this benchmark is not justified.",
+  "base_models_in_context": {
+    "_comment": "Untrained base models on the SAME per-fold calibration prompts, no adapter, all 270 individuals (eval.sbatch ADAPTER=none). This is the matched control for the trained student; the earlier +0.013 figure was fold 0 ONLY and is superseded. Parse rate 100% on both.",
+    "qwen2.5_7B_instruct": {
+      "coverage": 270,
+      "rho_family_folds": 0.1016,
+      "rho_ci95": [
+        -0.0519,
+        0.2431
+      ],
+      "partial_given_n_seqs": 0.1015,
+      "pred_cv": 0.326
+    },
+    "qwen2.5_14B_instruct": {
+      "coverage": 270,
+      "rho_family_folds": 0.0716,
+      "rho_ci95": [
+        -0.0832,
+        0.2155
+      ],
+      "partial_given_n_seqs": 0.0763,
+      "pred_cv": 0.324
+    },
+    "reading": "Scaling 7B -> 14B does NOT help (+0.10 -> +0.07, both CIs spanning 0), so the gap to calibrated GPT-5.5 (+0.27) is not a parameter-count gap in this range. And the GRPO-trained student (+0.024) does not beat its own untrained base (+0.102) -- point estimate lower, CIs heavily overlapping, so training produced no improvement rather than demonstrable harm. A 32B probe is a poor bet against a flat-to-declining trend."
+  }
 }

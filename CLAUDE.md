@@ -229,11 +229,17 @@ Full roadmap (5 stages):
   group-standardized, so a constant offset cancels exactly and a rank transform
   of a reward monotone in |pred-target| preserves the advantage ordering
   identically; `python3 toughness_reward.py` checks both. **The real constraint
-  is base-model capability:** untrained Qwen2.5-7B scores rho +0.013 in context
-  where calibrated GPT-5.5 scores +0.27, so RL had nothing to amplify. The cheap
-  decisive next test is `eval_student.py --generate` with NO adapter on a larger
-  open base (Qwen2.5-14B/32B) -- only if its in-context rho approaches +0.2 is
-  another training run justified.
+  is base-model capability, now MEASURED** (`eval.sbatch ADAPTER=none`, all 270,
+  100% parse): untrained Qwen2.5-7B **+0.102 [-0.052,+0.243]** and untrained
+  Qwen2.5-14B **+0.072 [-0.083,+0.216]**, both CIs spanning 0, vs calibrated
+  GPT-5.5 +0.27. So (a) the trained student (+0.024) does NOT beat its own
+  untrained base (+0.102) -- training sharpened nothing; (b) scaling 7B -> 14B
+  does not help, so the frontier gap is not parameter count in this range. (The
+  earlier "+0.013 base" figure in this file was fold 0 ONLY; superseded.) A 32B
+  probe is a poor bet against a flat-to-declining trend, so **no further
+  ORPO/GRPO work is justified on this benchmark.** Recommend the base-model
+  in-context check (~1 GPU-hour, no training) as the gate before any future RL
+  run.
   **An earlier full run (array 34201999) is RETRACTED:** `build_fold_dataset`
   showed prompt anchors as RAW toughness while the reward graded a
   [0,1]-normalized target (~5x mismatch), so the policy learned a units
@@ -280,9 +286,9 @@ GPT-5.5 traces <= ~+0.20; in-context calibration reaches +0.27 (the regressor
 bar, not past it); and a GRPO-trained 7B student reaches +0.024, failing to beat
 a constant predictor even on its training prompts. With a family-held-out
 ceiling near +0.26 and only 26 families, the signal is too weak to RL against,
-so further ORPO/GRPO work is not justified without more families or a base model
-that already reads the signal in context (reward redesign specifically will not
-help -- see the GRPO bullet). The deliverable is the benchmark
+so further ORPO/GRPO work is not justified: reward redesign provably will not
+help, open bases up to 14B score +0.07-0.10 in context with CIs spanning 0, and
+the trained student does not beat its own untrained base (see the GRPO bullet). The deliverable is the benchmark
 paper (`BENCHMARK.md`): embeddings vs tools vs composition vs LLM reasoning
 (prompted, calibrated, and trained) vs the n_seqs/taxonomy shortcuts, under
 family-held-out CV with the ceiling analysis and the species-mean denoising. For
