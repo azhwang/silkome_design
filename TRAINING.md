@@ -228,6 +228,62 @@ Note: transformers warns that `gradient_checkpointing`/`_kwargs` are deprecated 
 favour of `activation_checkpointing`; still honoured, worth renaming under a
 version guard eventually.
 
+## Full run result (2026-12-25) — NEGATIVE
+
+Array 34373159, five folds x 2 epochs, `LR=5e-6 NGEN=8 EPOCHS=2.0 GENBATCH=8`.
+All five finished inside the 12 h walltime (6:09 for fold 0's 136 steps, 10:23
+to 11:08 for the ~236-step folds, ~165 s/step). Eval array 34329046-equivalent
+covered 270/270 individuals.
+
+| metric | value | bar |
+|---|---|---|
+| `rho_family_folds` | **+0.024** [-0.123, +0.158] | ESM-2 35M +0.33 |
+| `partial_given_n_seqs` | -0.002 | ESM-2 partial +0.29 |
+| `pred_cv` | 0.317 | label CV 0.48 |
+| coverage | 270/270 | — |
+
+The CI spans zero. Full numbers, including the retracted first run, are in
+`student_grpo_results.json`.
+
+**This is not an optimization failure.** `frac_reward_zero_std` was 0 on every
+logged step (every group carried signal), `kl` rose to 0.003-0.0097 at lr 5e-6,
+`reward_std` held at 0.2-0.47, and all five adapters saved. What the reward
+does not encode is rank:
+
+| fold | n_train | best-constant (median) reward | final train accuracy |
+|---|---|---|---|
+| 0 | 136 | 0.820 | 0.673 |
+| 1 | 236 | 0.852 | 0.850 |
+| 2 | 237 | 0.849 | 0.884 |
+| 3 | 237 | 0.851 | 0.871 |
+| 4 | 234 | 0.849 | 0.695 |
+
+(accuracy = logged reward - the 0.1 format bonus). Folds 1-3 only matched a
+constant median prediction and folds 0/4 came in below it, so the student never
+learned to condition on the sequence even on its own training prompts — which
+also rules out overfitting. `reward = 1 - |pred-target|` leaves only ~0.15 of
+discriminative headroom above an 0.85 base-rate floor, so ~85% of the reward is
+available for free by knowing the label distribution. Any future attempt should
+change the reward to encode rank (e.g. a within-group ranking or percentile
+reward) rather than absolute error, and should expect the family-held-out
+ceiling (~+0.26) to cap what is learnable from 26 families.
+
+### Retracted first run (array 34201999)
+
+`build_fold_dataset` showed the prompt's few-shot anchors as RAW toughness
+(fold 0: mean 0.103, range 0.005-0.233) while `ground_truth` was min-max
+normalized to [0,1] (mean 0.504) — and the prompt tells the model to answer "on
+the same scale" as the anchors. A row with raw toughness 0.128 was rewarded for
+answering 0.540. The policy spent its capacity learning that ~5x units
+conversion: step-1 reward 0.28 climbing to ~0.9, `pred_cv` 0.207 -> 0.321, rho
++0.053 [-0.086, +0.176]. Fixed in 597bdee by normalizing the anchors with the
+same training-fold `lo`/`hi`; the diagnostic is that step-1 reward then starts
+at 0.63-0.91 instead of 0.28. The corrected run scores no better, so the bug
+was not the cause of the negative result. `calibration_pilot.py` was never
+affected (anchors and labels both raw, scored by rank), so its +0.27 stands.
+Adapters and predictions are kept on the node as `runs_scalebug_34201999/` and
+`preds_scalebug_34201999/`.
+
 ## Risks / expectations
 
 - **Ceiling:** +0.33 is the oracle cap; a win is *reaching* it via reasoning, and the

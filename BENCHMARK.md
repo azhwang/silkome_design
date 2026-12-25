@@ -33,8 +33,12 @@ matching the composition/tools regressors — though it does not beat a linear m
 features, nor ESM (+0.33), from features or from raw sequence. We argue the benchmark is
 currently **data-ceilinged**: scaling the embedding 19× (ESM-2 35M → 650M) does not help, and
 the limiting resources are the number of measured families and the within-species label noise.
-Reaching past the embedding bar via reasoning is a well-posed target for a trained student
-(scaffolded, unrun).
+Finally, (6) **training does not rescue reasoning either**: a GRPO-trained 7B student
+(LoRA, one adapter per fold, rewarded on absolute error against the measured label) reaches
+only ρ = +0.02 across held-out families, and fails to beat a constant prediction even on its
+own training prompts — an absolute-error reward leaves ~0.15 of headroom above the ~0.85 a
+predictor earns from the label distribution alone, while the benchmark is scored on rank. The
+negative result for LLM reasoning therefore survives training, not just prompting.
 
 ---
 
@@ -361,6 +365,66 @@ representations rather than regress fixed in-context features.
 
 ---
 
+## 8-grpo. Result 6 — training a student does not beat prompting it (`train_student.py`)
+
+Calibration (Result 5) makes a frontier model a reliable in-context regressor at
+the hand-feature/linear bar, but not past it. The obvious next question is
+whether *training* a model to reason toward the label — rather than prompting it
+— clears the embedding bar. We tested this directly with GRPO.
+
+**Setup.** Qwen2.5-7B-Instruct + LoRA (r=16), TRL `GRPOTrainer`, one adapter per
+family-CV fold, trained only on that fold's training families. Prompts are the
+Result 5 calibration prompts built per fold, with few-shot anchors drawn only
+from *training* families and never the query's own family, and the label
+min-max normalized on the training fold's range — so no held-out family's label
+enters any prompt or any reward. Reward is `1 - |pred - target|` plus a 0.1
+bonus for a parseable `<answer>` block. Five folds x 2 epochs, 8 generations per
+prompt, on V100S-32GB GPUs. Out-of-fold predictions are pooled over all 270
+individuals and scored by the same function as every other predictor here.
+
+**Result.** The trained student does not predict toughness.
+
+| predictor | family-CV rho | partial given n_seqs | pred CV |
+|---|---|---|---|
+| GRPO student (Qwen2.5-7B, 5 folds x 2 epochs) | **+0.024** [-0.123, +0.158] | -0.002 | 0.317 |
+| Untrained base model (fold 0 only) | +0.013 | +0.024 | 0.207 |
+| LLM calibrated, in context (Result 5) | +0.266 [+0.14, +0.38] | +0.237 | 0.43 |
+| Composition / tools ridge | +0.26 | — | — |
+| ESM-2 35M | **+0.328** | +0.29 | — |
+| family-wise null (95th pct) | +0.23 | — | — |
+
+Coverage is 270/270, so this is not a parsing artifact.
+
+**Why it fails is a property of the reward, not of the optimizer.** Training was
+healthy by every available diagnostic: no generation group ever had zero reward
+variance, the KL to the reference policy rose as expected, and all five adapters
+saved. But measured against its *own training prompts*, the student only reaches
+the accuracy of a constant prediction: final training accuracy was 0.67-0.88
+against a best-constant (median) baseline of 0.82-0.85, with two of five folds
+*below* the baseline. It therefore never learned to condition on the sequence at
+all — which rules out overfitting as well as under-training. The cause is
+visible in the reward's shape: with labels on [0,1] and an absolute-error
+reward, a predictor that knows only the label distribution already earns ~0.85,
+leaving ~0.15 of headroom to encode the entire sequence-to-property mapping. The
+reward optimizes absolute error, and the benchmark is scored on rank.
+
+**Reading.** Combined with Results 4 and 5, all three LLM routes are now
+measured: prompted reasoning reaches <= ~+0.20, in-context calibration reaches
+the hand-feature bar at +0.27, and RL training reaches +0.02. The negative
+result for LLM reasoning on this benchmark is therefore not an artifact of
+prompting — it survives training. Given the family-held-out ceiling of ~+0.26
+(Result 2), ~200 training prompts per fold across 26 families is likely too
+little signal to RL against regardless of reward design; a rank-based reward and
+more families would both be prerequisites for a fair retest.
+
+A methodological note for anyone reproducing this: our first full run was
+invalidated by a scale mismatch — the prompt's anchors were shown in raw units
+while the reward graded a normalized target, so the policy spent its capacity
+learning a ~5x units conversion (reward climbing from 0.28, prediction spread
+rising, rank unchanged). The corrected run scores no better, so the conclusion
+is unchanged, but the failure mode is easy to miss: reward going up while rank
+correlation stays flat is the symptom to watch for.
+
 ## 8. Discussion
 
 **What is real.** Dragline **toughness** is predictable from MaSp sequence in a way that
@@ -379,17 +443,23 @@ regressor when shown it, and its one tool-driven gain was noise.
 
 **Consequence for the reasoning-model program.** Earlier in this work no prompted LLM
 condition reached the regressor bar, which left nothing above it to train toward. The
-calibration result (§8-cal) changes that: a calibrated, sequence-only reasoning prompt now
+calibration result (§8-cal) changed that: a calibrated, sequence-only reasoning prompt
 **matches the composition/tools regressors** (ρ ≈ +0.27, test–retest +0.95), establishing a
 genuine reasoning predictor at the hand-feature bar — but it does **not** beat a linear model
 of the same features, nor ESM (+0.33), whether it reasons from features or from raw sequence.
-So the open question for training is sharp: can a student, optimized directly against the
-measured label, learn representations that carry it past the +0.33 embedding bar (the oracle
-cap) while keeping an interpretable, transferable rationale? That is now a well-posed target
-rather than a leap of faith, and it is what the training package (`TRAINING.md`,
-`build_training_data.py`, `toughness_reward.py`) is scaffolded for. It remains unrun: the
-teacher (GPT-5.5) is API-only and no GPU was available here, so the student (an open model)
-must train externally.
+We then tested the obvious next step directly (§8-grpo) and it failed: a GRPO-trained 7B
+student reaches ρ = +0.02, and diagnostics place the failure in the reward rather than the
+optimizer — against its own training prompts the student only matches a constant prediction,
+so it never learned to condition on the sequence at all. Two lessons follow for anyone
+continuing this line. First, an **absolute-error outcome reward is the wrong objective for a
+rank-scored, compressed-label task**: most of the reward is earned from the label marginal,
+and a rank- or percentile-based reward is the minimum change worth trying. Second, and more
+fundamental, with a family-held-out ceiling of ≈ +0.26 and only 26 families, ~200 training
+prompts per fold is probably too little signal to RL against under *any* reward — so more
+measured families, not a better training recipe, is the binding constraint. The training
+package (`TRAINING.md`, `build_training_data.py`, `toughness_reward.py`,
+`train_student.py`, `eval_student.py`) is validated end-to-end on real GPUs and is reusable
+for that retest.
 
 **Limitations.**
 - **Power.** 26 families ≈ 26 effective units under family-CV; CIs are ≈ ±0.12. Effects
@@ -398,16 +468,20 @@ must train externally.
   ~120 measured-but-unsequenced individuals (a separate, heavy pipeline).
 - **Partial transcripts.** Sequence counts and lengths reflect sequencing depth; we control
   for n_seqs but cannot fully remove assembly artifacts.
-- **One LLM, prompted only.** We tested GPT-5.5 via prompting (four conditions, two samples
-  for the key ones). A fine-tuned model, a different base model, or richer tools could differ;
-  this is evidence about prompted frontier reasoning, not a universal claim.
+- **Two models, one reward.** We tested GPT-5.5 by prompting (four conditions, two samples
+  for the key ones) and Qwen2.5-7B by GRPO training under a single, absolute-error reward.
+  A different base model, a rank-based reward, SFT or a longer schedule could differ; this is
+  evidence about one prompted frontier model and one trained open model, not a universal claim.
 - **MaSp only; dragline only.** Other spidroins and silk types are not modeled.
-- **No training was run.** Every result is from the data/evaluation pipeline.
+- **Training was run once, at one scale.** The GRPO result (§8-grpo) is a single 5-fold run
+  at 2 epochs on a 7B model with LoRA. Its diagnostics (failure to beat a constant prediction
+  on the training prompts) argue the reward, not the scale, is the limiting factor — but
+  larger students and other rewards are untested.
 
 **Suggested framing for a paper.** A shortcut-controlled benchmark for sequence→fiber-mechanics
 prediction, with (i) explicit phylogenetic shortcut controls, (ii) a measurement-noise and
 oracle ceiling analysis, (iii) strong embedding/composition/motif baselines, and (iv) a
-head-to-head with a frontier reasoning LLM — reporting a real but modest toughness signal and
+head-to-head with reasoning LLMs, prompted, calibrated and RL-trained — reporting a real but modest toughness signal and
 a clear negative result for prompted LLM reasoning, with the data ceiling as the explanation.
 
 ---

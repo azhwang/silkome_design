@@ -206,23 +206,39 @@ Full roadmap (5 stages):
   examples. `call_prm_judge()` is an unimplemented stub — needed for Stage
   3 of the reward schedule (not to be confused with pipeline Stage 3/ORPO;
   the staged reward schedule's own stages 1-4 are internal to that file).
-- **GRPO student: pipeline VALIDATED on real GPUs (smoke run), full run not yet
-  done.** On MIT Engaging (`sched_mit_buehler_gpu`, V100S-32GB, node1230-c1), a
-  1-fold smoke of `train.sbatch` (EPOCHS=0.3, NGEN=4) ran 11 steps in 983 s and
-  saved a LoRA adapter. Generation -> `toughness_reward` -> backward -> save all
-  work. Reward 0.28-0.78 (std 0.26-0.45), `frac_reward_zero_std` 0 (every group
-  carries signal), step ~89 s, kl ~1.5e-5 (policy barely moves at lr 1e-6 -> raise
-  via the `LR` env knob). Projected full run: ~3.4-5.9 h per fold at NGEN=8 x 2
-  epochs, 5 folds concurrently, inside the 12 h walltime -- **no vLLM needed**.
-  Five real bugs were fixed to get there (trl 1.20 API drift, fp32 weight loading,
-  Hub-kernel trust failure, activation memory, buffered logs) -- all documented in
-  `TRAINING.md`. **Eval path also validated on GPU** (job 34186897): all 134
-  held-out fold-0 individuals generated in ~28 min, `coverage 134/134` -- the base
-  Qwen-7B follows the `<answer>` contract perfectly, so **no SFT warm-start is
-  needed**. Its `pred_cv 0.207` vs label CV 0.48 is the pre-training baseline (same
-  compression pathology that calibration fixed in GPT-5.5); watch pred_cv climb
-  toward 0.4-0.5 with rho during training. **No full training run yet** (rho 0.013
-  from that smoke adapter is meaningless -- 0.3 epochs, one fold).
+- **GRPO student: FULL RUN DONE -- NEGATIVE RESULT.** Five folds x 2 epochs of
+  TRL GRPO + LoRA on Qwen2.5-7B-Instruct, on MIT Engaging
+  (`sched_mit_buehler_gpu`, V100S-32GB), all inside the 12 h walltime (array
+  34373159; ~10.5-11.5 h/fold at ~165 s/step). Out-of-fold over all 270
+  individuals, scored by the same path as ESM-2: **rho +0.024
+  [-0.123,+0.158], partial -0.002, pred_cv 0.317, coverage 270/270** -- CI
+  spans zero, far under ESM-2 (+0.33), composition/tools (+0.26), calibrated
+  GPT-5.5 (+0.27) and the +0.23 family-wise null. Numbers in
+  `student_grpo_results.json`.
+  **Why, and why it is not an optimization failure:** reward is
+  `1 - |pred-target|` (+0.1 format), so accuracy = logged reward - 0.1. Final
+  training accuracy was 0.67-0.88 against a **best-constant (median) baseline
+  of 0.82-0.85** -- folds 1-3 only matched a constant prediction and folds 0/4
+  came in below it, i.e. the student never learned to condition on the sequence
+  even on its own training prompts (so: not overfitting either). That reward
+  has only ~0.15 of discriminative headroom above an 0.85 base-rate floor.
+  Training health was fine throughout (`frac_reward_zero_std` 0 on every step,
+  kl 0.003-0.0097 at lr 5e-6, reward_std 0.2-0.47), so the optimizer did what
+  it was asked; the reward is what does not encode rank.
+  **An earlier full run (array 34201999) is RETRACTED:** `build_fold_dataset`
+  showed prompt anchors as RAW toughness while the reward graded a
+  [0,1]-normalized target (~5x mismatch), so the policy learned a units
+  conversion (step-1 reward 0.28 climbing to ~0.9, pred_cv 0.207 -> 0.321, rho
+  +0.053). Fixed in 597bdee; the corrected run scores no better, so the bug was
+  not what held it back. `calibration_pilot.py` was never affected (anchors and
+  labels both raw, scored by rank), so its +0.27 stands.
+  **Infra notes, all validated:** base Qwen follows the `<answer>` contract
+  134/134 with no adapter, so **no SFT warm-start is needed**; `GENBATCH=8`
+  (`--generation-batch-size`) is required or V100 SDPA OOMs in the rollout
+  prefill (sm_70 has no FlashAttention, so the math backend materializes the
+  full LxL matrix); `eval.sbatch` resolves the final adapter and falls back to
+  the newest epoch checkpoint, with `ADAPTER_MODE=epoch1` for uniform partial
+  training. Five earlier failures and their fixes are in `TRAINING.md`.
 - **No SFT or ORPO training has been run.**
 - **Benchmark write-up: DRAFTED.** `BENCHMARK.md` (repo root) is a working
   draft of the benchmark paper: abstract, motivation, data + SSDB
@@ -245,19 +261,23 @@ Full roadmap (5 stages):
   the Markdown and rerun the script to regenerate. LaTeX aux files are
   gitignored.
 
-**Immediate next step:** two findings now stand. (1) POSITIVE: MaSp
-sequence -> toughness generalizes across held-out families once labels are
-denoised to SSDB species means -- ESM-2 +0.33, composition/tools ~+0.26, all
-family-wise significant (`ssdb_labels.py` + `species_model.py`); strain
-(composition +0.27) is second; strength and E have no between-family signal.
-(2) NEGATIVE: no GPT-5.5 trace condition reaches that regressor bar
-(`species_trace_generation.py --score` vs species-mean labels: LLM toughness
-<= ~+0.20 vs ESM +0.33), so ORPO/GRPO remain unjustified. The natural
-deliverable is the benchmark paper: embeddings vs tools vs composition vs
-LLM reasoning vs the n_seqs/taxonomy shortcuts, under family-held-out CV with
-the ceiling analysis and the species-mean denoising. ESM-2 650M on species-mean labels: RUN -- does not beat 35M (toughness
-+0.28 vs +0.33), so no gain from embedding size. For more families, the only
-route is assembling transcriptomes from SSDB SRA/TSA (heavy; out of scope).
+**Immediate next step:** the benchmark's two findings now both stand, and the
+LLM-reasoning side is closed off by training as well as by prompting.
+(1) POSITIVE: MaSp sequence -> toughness generalizes across held-out families on
+SSDB species-mean labels -- ESM-2 35M +0.33, composition/tools ~+0.26, all
+family-wise significant; strain (composition +0.27) second; strength and E have
+no between-family signal. (2) NEGATIVE: no LLM route reaches that bar. Prompted
+GPT-5.5 traces <= ~+0.20; in-context calibration reaches +0.27 (the regressor
+bar, not past it); and a GRPO-trained 7B student reaches +0.024, failing to beat
+a constant predictor even on its training prompts. With a family-held-out
+ceiling near +0.26 and only 26 families, the signal is too weak to RL against,
+so further ORPO/GRPO work is not justified without more families or a reward
+that encodes rank rather than absolute error. The deliverable is the benchmark
+paper (`BENCHMARK.md`): embeddings vs tools vs composition vs LLM reasoning
+(prompted, calibrated, and trained) vs the n_seqs/taxonomy shortcuts, under
+family-held-out CV with the ceiling analysis and the species-mean denoising. For
+more families the only route is assembling transcriptomes from SSDB SRA/TSA
+(heavy; out of scope).
 
 ## Setup
 
