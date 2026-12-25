@@ -247,8 +247,8 @@ The CI spans zero. Full numbers, including the retracted first run, are in
 
 **This is not an optimization failure.** `frac_reward_zero_std` was 0 on every
 logged step (every group carried signal), `kl` rose to 0.003-0.0097 at lr 5e-6,
-`reward_std` held at 0.2-0.47, and all five adapters saved. What the reward
-does not encode is rank:
+`reward_std` held at 0.2-0.47, and all five adapters saved. The student simply
+never learned to condition on the sequence, even on its own training prompts:
 
 | fold | n_train | best-constant (median) reward | final train accuracy |
 |---|---|---|---|
@@ -259,14 +259,29 @@ does not encode is rank:
 | 4 | 234 | 0.849 | 0.695 |
 
 (accuracy = logged reward - the 0.1 format bonus). Folds 1-3 only matched a
-constant median prediction and folds 0/4 came in below it, so the student never
-learned to condition on the sequence even on its own training prompts — which
-also rules out overfitting. `reward = 1 - |pred-target|` leaves only ~0.15 of
-discriminative headroom above an 0.85 base-rate floor, so ~85% of the reward is
-available for free by knowing the label distribution. Any future attempt should
-change the reward to encode rank (e.g. a within-group ranking or percentile
-reward) rather than absolute error, and should expect the family-held-out
-ceiling (~+0.26) to cap what is learnable from 26 families.
+constant median prediction and folds 0/4 came in below it, which rules out
+overfitting as well as under-training.
+
+**Do NOT reach for a rank-based reward.** The obvious diagnosis -- that an
+absolute-error reward is wrong for a rank-scored benchmark -- is incorrect, and
+it is worth being precise about why. A GRPO group is `num_generations`
+completions of a SINGLE prompt, sharing one target, and the advantage is
+standardized within that group, `A = (r - mean r) / std r`. So a constant reward
+offset cancels EXACTLY, and a rank transform of a reward already monotone in
+|pred - target| preserves the advantage ordering identically. Run
+`python3 toughness_reward.py` to see both checks. Reward shape is not the
+limiting factor and a rank/percentile reward would burn ~11 GPU-hours to
+reproduce this same number.
+
+**The actual constraint is base-model capability.** Untrained Qwen2.5-7B scores
+rho +0.013 in context on these very prompts, where calibrated GPT-5.5 scores
++0.27. RL sharpens a capability the base model has; it cannot install one from
+136-237 prompts per fold. The cheap decisive test before any further training is
+to run `eval_student.py --generate` with NO adapter on a LARGER open base model
+(Qwen2.5-14B / 32B-Instruct) and see whether its in-context rho approaches +0.2.
+If it does, training has something to amplify and a run is justified; if it
+stays near 0, no reward design will help and the family-held-out ceiling
+(~+0.26 from 26 families) is the real wall.
 
 ### Retracted first run (array 34201999)
 

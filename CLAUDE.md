@@ -220,11 +220,20 @@ Full roadmap (5 stages):
   training accuracy was 0.67-0.88 against a **best-constant (median) baseline
   of 0.82-0.85** -- folds 1-3 only matched a constant prediction and folds 0/4
   came in below it, i.e. the student never learned to condition on the sequence
-  even on its own training prompts (so: not overfitting either). That reward
-  has only ~0.15 of discriminative headroom above an 0.85 base-rate floor.
-  Training health was fine throughout (`frac_reward_zero_std` 0 on every step,
-  kl 0.003-0.0097 at lr 5e-6, reward_std 0.2-0.47), so the optimizer did what
-  it was asked; the reward is what does not encode rank.
+  even on its own training prompts (so: not overfitting either). Training health
+  was fine throughout (`frac_reward_zero_std` 0 on every step, kl 0.003-0.0097
+  at lr 5e-6, reward_std 0.2-0.47).
+  **A rank-based reward is NOT the fix** (an earlier version of this file said
+  the reward's base-rate floor was the cause -- that was wrong). A GRPO group is
+  N completions of ONE prompt sharing one target, and the advantage is
+  group-standardized, so a constant offset cancels exactly and a rank transform
+  of a reward monotone in |pred-target| preserves the advantage ordering
+  identically; `python3 toughness_reward.py` checks both. **The real constraint
+  is base-model capability:** untrained Qwen2.5-7B scores rho +0.013 in context
+  where calibrated GPT-5.5 scores +0.27, so RL had nothing to amplify. The cheap
+  decisive next test is `eval_student.py --generate` with NO adapter on a larger
+  open base (Qwen2.5-14B/32B) -- only if its in-context rho approaches +0.2 is
+  another training run justified.
   **An earlier full run (array 34201999) is RETRACTED:** `build_fold_dataset`
   showed prompt anchors as RAW toughness while the reward graded a
   [0,1]-normalized target (~5x mismatch), so the policy learned a units
@@ -271,8 +280,9 @@ GPT-5.5 traces <= ~+0.20; in-context calibration reaches +0.27 (the regressor
 bar, not past it); and a GRPO-trained 7B student reaches +0.024, failing to beat
 a constant predictor even on its training prompts. With a family-held-out
 ceiling near +0.26 and only 26 families, the signal is too weak to RL against,
-so further ORPO/GRPO work is not justified without more families or a reward
-that encodes rank rather than absolute error. The deliverable is the benchmark
+so further ORPO/GRPO work is not justified without more families or a base model
+that already reads the signal in context (reward redesign specifically will not
+help -- see the GRPO bullet). The deliverable is the benchmark
 paper (`BENCHMARK.md`): embeddings vs tools vs composition vs LLM reasoning
 (prompted, calibrated, and trained) vs the n_seqs/taxonomy shortcuts, under
 family-held-out CV with the ceiling analysis and the species-mean denoising. For

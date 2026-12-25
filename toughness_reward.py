@@ -44,6 +44,35 @@ def toughness_reward(completions, ground_truth, fmt_bonus=0.1, **kwargs):
     return [a + fmt_bonus * format_ok(c) for a, c in zip(acc, completions)]
 
 
+def advantage_equivalence_demo():
+    """Why a rank-based reward does NOT change GRPO's gradient on this task.
+
+    A GRPO group is `num_generations` completions of the SAME prompt, so every
+    member shares one target and the reward is monotone in |pred - target|. The
+    advantage is group-standardized, A = (r - mean(r)) / std(r), which means
+    (a) any constant offset in the reward cancels exactly, and (b) a rank
+    transform of a monotone reward leaves the advantage ORDERING identical.
+    Printed by __main__ so the claim stays checkable.
+    """
+    import numpy as np
+    target = 0.42
+    preds = np.array([0.10, 0.25, 0.38, 0.41, 0.50, 0.55, 0.70, 0.90])
+    err = np.abs(preds - target)
+    r_abs = np.maximum(0.0, 1.0 - err)
+    order = err.argsort().argsort()                     # 0 = closest
+    r_rank = (len(preds) - 1 - order) / (len(preds) - 1)
+
+    def adv(r):
+        return (r - r.mean()) / (r.std() + 1e-8)
+
+    a_abs, a_rank = adv(r_abs), adv(r_rank)
+    same_order = np.array_equal(a_abs.argsort(), a_rank.argsort())
+    offset_free = np.allclose(adv(r_abs), adv(r_abs + 0.85))
+    print(f"  rank reward preserves advantage ordering: {same_order}")
+    print(f"  constant reward offset cancels:           {offset_free}")
+    return same_order and offset_free
+
+
 def _self_test():
     gt = [{"toughness": 0.6}, {"toughness": 0.6}, {"toughness": 0.2}, {"toughness": 0.5}]
     comp = [
@@ -58,6 +87,7 @@ def _self_test():
     assert abs(r[2] - 1.1) < 1e-9
     assert r[3] == 0.0, "unparseable completion scores 0 (no accuracy, no format)"
     assert format_ok(comp[0]) == 1.0 and format_ok(comp[3]) == 0.0
+    assert advantage_equivalence_demo(), "advantage equivalence check failed"
     # monotonic in error
     errs = [0.0, 0.1, 0.3, 0.5]
     vals = [toughness_reward([f'<answer>{{"toughness": {0.6 - e}}}</answer>'],

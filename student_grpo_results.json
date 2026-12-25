@@ -10,43 +10,90 @@
   },
   "base_model_untrained": {
     "_comment": "Qwen2.5-7B-Instruct, no adapter, fold 0 only (job 34186897). Format contract followed 134/134, so no SFT warm-start was needed.",
-    "fold": 0, "coverage": "134/134",
-    "rho_family_folds": 0.0133, "partial_given_n_seqs": 0.0239, "pred_cv": 0.207
+    "fold": 0,
+    "coverage": "134/134",
+    "rho_family_folds": 0.0133,
+    "partial_given_n_seqs": 0.0239,
+    "pred_cv": 0.207
   },
   "run_1_INVALID_scale_bug": {
     "_comment": "RETRACTED. build_fold_dataset showed prompt anchors as RAW toughness while the reward graded a [0,1]-normalized target (~5x mismatch), so the policy spent its capacity learning a units conversion. Fixed in 597bdee. Adapters/preds kept on the node as runs_scalebug_34201999/ and preds_scalebug_34201999/.",
     "slurm_array": 34201999,
-    "coverage": 270, "rho_family_folds": 0.0525, "rho_ci95": [-0.0858, 0.1764],
-    "partial_given_n_seqs": 0.0656, "pred_cv": 0.321,
+    "coverage": 270,
+    "rho_family_folds": 0.0525,
+    "rho_ci95": [
+      -0.0858,
+      0.1764
+    ],
+    "partial_given_n_seqs": 0.0656,
+    "pred_cv": 0.321,
     "step1_reward": "0.28 (the conversion had not been learned yet)"
   },
   "run_2_corrected": {
     "_comment": "HEADLINE. Anchors and reward target share one scale. Five folds x 2 epochs, all completed inside the 12 h walltime; out-of-fold predictions pooled over all 270 individuals.",
     "slurm_array": 34373159,
     "config": {
-      "model": "Qwen/Qwen2.5-7B-Instruct", "peft": "LoRA r=16",
-      "learning_rate": 5e-06, "beta_kl": 0.02, "num_generations": 8,
-      "per_device_train_batch_size": 1, "gradient_accumulation_steps": 16,
-      "generation_batch_size": 8, "epochs": 2.0, "max_completion_length": 512,
-      "dtype": "fp16", "gradient_checkpointing": true,
-      "features": "tools (12 MaSp features)", "k_anchors": 12
+      "model": "Qwen/Qwen2.5-7B-Instruct",
+      "peft": "LoRA r=16",
+      "learning_rate": 5e-06,
+      "beta_kl": 0.02,
+      "num_generations": 8,
+      "per_device_train_batch_size": 1,
+      "gradient_accumulation_steps": 16,
+      "generation_batch_size": 8,
+      "epochs": 2.0,
+      "max_completion_length": 512,
+      "dtype": "fp16",
+      "gradient_checkpointing": true,
+      "features": "tools (12 MaSp features)",
+      "k_anchors": 12
     },
-    "coverage": 270, "n": 270,
-    "rho_family_folds": 0.0238, "rho_ci95": [-0.1231, 0.1579],
-    "partial_given_n_seqs": -0.0024, "pred_cv": 0.317,
+    "coverage": 270,
+    "n": 270,
+    "rho_family_folds": 0.0238,
+    "rho_ci95": [
+      -0.1231,
+      0.1579
+    ],
+    "partial_given_n_seqs": -0.0024,
+    "pred_cv": 0.317,
     "verdict": "NEGATIVE. CI spans zero; far below ESM-2 (+0.33), the composition/tools regressors (+0.26), calibrated GPT-5.5 (+0.27) and the +0.23 family-wise null."
   },
   "why_it_failed": {
-    "_comment": "Not a bug and not overfitting: the student never learned to condition on the sequence even on its OWN training prompts. reward = 1 - |pred-target| (+0.1 format bonus), so accuracy = logged reward - 0.1.",
-    "per_fold": {
-      "0": {"n_train": 136, "best_constant_reward": 0.820, "final_train_accuracy": 0.673},
-      "1": {"n_train": 236, "best_constant_reward": 0.852, "final_train_accuracy": 0.850},
-      "2": {"n_train": 237, "best_constant_reward": 0.849, "final_train_accuracy": 0.884},
-      "3": {"n_train": 237, "best_constant_reward": 0.851, "final_train_accuracy": 0.871},
-      "4": {"n_train": 234, "best_constant_reward": 0.849, "final_train_accuracy": 0.695}
+    "_comment": "CORRECTED. An earlier version of this file blamed the reward's base-rate floor; that explanation is wrong -- see advantage_equivalence.",
+    "empirical_fact": {
+      "_comment": "reward = 1 - |pred-target| (+0.1 format bonus), so accuracy = logged reward - 0.1. The student does not beat a constant median prediction on its OWN training prompts, which rules out overfitting as well as under-training.",
+      "per_fold": {
+        "0": {
+          "n_train": 136,
+          "best_constant_reward": 0.82,
+          "final_train_accuracy": 0.673
+        },
+        "1": {
+          "n_train": 236,
+          "best_constant_reward": 0.852,
+          "final_train_accuracy": 0.85
+        },
+        "2": {
+          "n_train": 237,
+          "best_constant_reward": 0.849,
+          "final_train_accuracy": 0.884
+        },
+        "3": {
+          "n_train": 237,
+          "best_constant_reward": 0.851,
+          "final_train_accuracy": 0.871
+        },
+        "4": {
+          "n_train": 234,
+          "best_constant_reward": 0.849,
+          "final_train_accuracy": 0.695
+        }
+      }
     },
-    "reading": "Folds 1-3 only matched a constant median prediction; folds 0 and 4 came in below it. A 1-|err| reward on this task has ~0.15 of discriminative headroom above an 0.85 base-rate floor, so ~85% of the reward is earned by knowing the label distribution rather than the mapping.",
-    "training_health": "Not an optimization failure: frac_reward_zero_std stayed 0 on every logged step (every group carried signal), kl rose to 0.003-0.0097 at lr 5e-6, and reward_std held at 0.2-0.47. The optimizer did what it was asked; the reward is what does not encode rank."
+    "advantage_equivalence": "A GRPO group is num_generations completions of ONE prompt, sharing one target, so reward is monotone in |pred-target| and the advantage A=(r-mean)/std is computed within that group. Therefore a constant reward offset cancels EXACTLY (verified: advantages identical), and a rank-based reward preserves the advantage ordering (Spearman 1.0). Reward SHAPE is not the limiting factor, and a rank/percentile reward would not change the gradient. Checkable via `python3 toughness_reward.py`.",
+    "actual_cause": "The base model has no in-context signal to amplify. Untrained Qwen2.5-7B scores rho +0.013 on the same prompts where calibrated GPT-5.5 scores +0.27, so the 7B cannot read the anchor-to-query mapping at all; ~136-237 prompts per fold over 2 epochs of LoRA cannot install an ability the base model lacks, under any reward shape.",
+    "training_health": "Not an optimization failure: frac_reward_zero_std stayed 0 on every logged step, kl rose to 0.003-0.0097 at lr 5e-6, reward_std held at 0.2-0.47, all five adapters saved."
   },
-  "interpretation": "Of the three LLM routes tried, only in-context calibration of a frontier model (GPT-5.5, +0.27) reaches the regressor bar. GRPO on a 7B open model with ~136-237 prompts per fold does not install that ability. With a family-held-out ceiling near +0.26 and only 26 families, the training signal is too weak to RL against; the benchmark's negative LLM result stands and is now tested by training, not only by prompting."
+  "interpretation": "Of the three LLM routes tried, only in-context calibration of a frontier model (GPT-5.5, +0.27) reaches the regressor bar. GRPO on a 7B open model does not, and the diagnosis is base-model capability rather than reward design: the untrained 7B scores +0.013 in context, so there is nothing for RL to amplify. The decisive cheap test for any retest is whether a LARGER open base model reads the signal in context (no training needed); only if it does is another training run justified."
 }

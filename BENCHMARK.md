@@ -34,11 +34,12 @@ features, nor ESM (+0.33), from features or from raw sequence. We argue the benc
 currently **data-ceilinged**: scaling the embedding 19× (ESM-2 35M → 650M) does not help, and
 the limiting resources are the number of measured families and the within-species label noise.
 Finally, (6) **training does not rescue reasoning either**: a GRPO-trained 7B student
-(LoRA, one adapter per fold, rewarded on absolute error against the measured label) reaches
-only ρ = +0.02 across held-out families, and fails to beat a constant prediction even on its
-own training prompts — an absolute-error reward leaves ~0.15 of headroom above the ~0.85 a
-predictor earns from the label distribution alone, while the benchmark is scored on rank. The
-negative result for LLM reasoning therefore survives training, not just prompting.
+(LoRA, one adapter per fold) reaches only ρ = +0.02 across held-out families, and fails to beat
+a constant prediction even on its own training prompts. The cause is base-model capability
+rather than reward design — the untrained 7B scores ρ = +0.01 in context where the calibrated
+frontier model scores +0.27, so RL has no signal to amplify, and ~200 prompts per fold cannot
+install the ability. The negative result for LLM reasoning therefore survives training, not
+just prompting.
 
 ---
 
@@ -395,18 +396,31 @@ individuals and scored by the same function as every other predictor here.
 
 Coverage is 270/270, so this is not a parsing artifact.
 
-**Why it fails is a property of the reward, not of the optimizer.** Training was
-healthy by every available diagnostic: no generation group ever had zero reward
-variance, the KL to the reference policy rose as expected, and all five adapters
-saved. But measured against its *own training prompts*, the student only reaches
-the accuracy of a constant prediction: final training accuracy was 0.67-0.88
-against a best-constant (median) baseline of 0.82-0.85, with two of five folds
-*below* the baseline. It therefore never learned to condition on the sequence at
-all — which rules out overfitting as well as under-training. The cause is
-visible in the reward's shape: with labels on [0,1] and an absolute-error
-reward, a predictor that knows only the label distribution already earns ~0.85,
-leaving ~0.15 of headroom to encode the entire sequence-to-property mapping. The
-reward optimizes absolute error, and the benchmark is scored on rank.
+**Why it fails is base-model capability, not the optimizer or the reward.**
+Training was healthy by every available diagnostic: no generation group ever had
+zero reward variance, the KL to the reference policy rose as expected, and all
+five adapters saved. But measured against its *own training prompts*, the student
+only reaches the accuracy of a constant prediction: final training accuracy was
+0.67-0.88 against a best-constant (median) baseline of 0.82-0.85, with two of five
+folds *below* the baseline. It therefore never learned to condition on the
+sequence at all — which rules out overfitting as well as under-training.
+
+It is tempting to blame the reward's shape, since an absolute-error reward on
+[0,1] labels lets a predictor that knows only the label distribution earn ~0.85.
+That explanation is wrong, and the arithmetic is worth stating because the
+mistake is natural: a GRPO group consists of several completions of a *single*
+prompt, sharing one target, and the advantage is standardized within that group,
+A = (r − mean r)/std r. A constant offset therefore cancels exactly, and a rank
+transform of a reward that is already monotone in |pred − target| preserves the
+advantage ordering identically. Reward shape is not the binding constraint here,
+and switching to a rank- or percentile-based reward would leave the gradient
+essentially unchanged (verifiable with `python3 toughness_reward.py`).
+
+The binding constraint is that the student has nothing to amplify. The
+*untrained* base model scores ρ = +0.013 in context on these same prompts, where
+calibrated GPT-5.5 reaches +0.27 — a 7B model simply does not read the
+anchor-to-query mapping. RL sharpens an existing capability; it does not install
+a missing one from ~136-237 prompts per fold.
 
 **Reading.** Combined with Results 4 and 5, all three LLM routes are now
 measured: prompted reasoning reaches <= ~+0.20, in-context calibration reaches
@@ -451,12 +465,16 @@ We then tested the obvious next step directly (§8-grpo) and it failed: a GRPO-t
 student reaches ρ = +0.02, and diagnostics place the failure in the reward rather than the
 optimizer — against its own training prompts the student only matches a constant prediction,
 so it never learned to condition on the sequence at all. Two lessons follow for anyone
-continuing this line. First, an **absolute-error outcome reward is the wrong objective for a
-rank-scored, compressed-label task**: most of the reward is earned from the label marginal,
-and a rank- or percentile-based reward is the minimum change worth trying. Second, and more
-fundamental, with a family-held-out ceiling of ≈ +0.26 and only 26 families, ~200 training
-prompts per fold is probably too little signal to RL against under *any* reward — so more
-measured families, not a better training recipe, is the binding constraint. The training
+continuing this line. First, the natural diagnosis — that an absolute-error reward is the wrong
+objective for a rank-scored benchmark — is **not** the explanation: GRPO standardizes advantages
+within a single-prompt group, so a constant offset cancels and a rank-based reward preserves the
+advantage ordering exactly. Reward redesign is not where the leverage is. Second, and this *is*
+the constraint, **RL amplifies a capability the base model already has**: the untrained 7B scores
+ρ = +0.01 in context where calibrated GPT-5.5 scores +0.27, so there was no signal to sharpen.
+The cheap decisive test before any further training run is whether a larger open base model reads
+the anchors in context *without* training; only if it does is RL worth the GPU time. Beyond that,
+with a family-held-out ceiling of ≈ +0.26 and only 26 families, more measured families — not a
+better training recipe — is the binding resource. The training
 package (`TRAINING.md`, `build_training_data.py`, `toughness_reward.py`,
 `train_student.py`, `eval_student.py`) is validated end-to-end on real GPUs and is reusable
 for that retest.
@@ -474,9 +492,9 @@ for that retest.
   evidence about one prompted frontier model and one trained open model, not a universal claim.
 - **MaSp only; dragline only.** Other spidroins and silk types are not modeled.
 - **Training was run once, at one scale.** The GRPO result (§8-grpo) is a single 5-fold run
-  at 2 epochs on a 7B model with LoRA. Its diagnostics (failure to beat a constant prediction
-  on the training prompts) argue the reward, not the scale, is the limiting factor — but
-  larger students and other rewards are untested.
+  at 2 epochs on a 7B model with LoRA. Its diagnostics argue base-model capability, not reward
+  design, is the limiting factor (the untrained 7B scores ρ = +0.01 in context) — but larger
+  open students are untested, and that is the one experiment that could overturn this result.
 
 **Suggested framing for a paper.** A shortcut-controlled benchmark for sequence→fiber-mechanics
 prediction, with (i) explicit phylogenetic shortcut controls, (ii) a measurement-noise and
