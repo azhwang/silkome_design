@@ -39,7 +39,8 @@ def _eval_rows(df, fold, k, features):
     return [r for r in rows if r["split"] == "eval"]
 
 
-def generate(df, fold, model_name, adapter, k, features, out, max_new=640, dtype="fp16"):
+def generate(df, fold, model_name, adapter, k, features, out, max_new=640,
+             dtype="fp16", load_4bit=False):
     import torch
     from peft import PeftModel
     from transformers import AutoModelForCausalLM, AutoTokenizer
@@ -49,12 +50,15 @@ def generate(df, fold, model_name, adapter, k, features, out, max_new=640, dtype
 
     td = torch.float16 if dtype == "fp16" else torch.bfloat16  # V100S (sm_70): fp16 only
     tok = AutoTokenizer.from_pretrained(model_name)
+    load_kw = dict(device_map="auto")
+    if load_4bit:             # for a base model too large for one card at fp16
+        from transformers import BitsAndBytesConfig
+        load_kw["quantization_config"] = BitsAndBytesConfig(
+            load_in_4bit=True, bnb_4bit_quant_type="nf4", bnb_4bit_compute_dtype=td)
     try:                      # transformers >=5 renamed torch_dtype -> dtype
-        model = AutoModelForCausalLM.from_pretrained(
-            model_name, dtype=td, device_map="auto")
+        model = AutoModelForCausalLM.from_pretrained(model_name, dtype=td, **load_kw)
     except TypeError:
-        model = AutoModelForCausalLM.from_pretrained(
-            model_name, torch_dtype=td, device_map="auto")
+        model = AutoModelForCausalLM.from_pretrained(model_name, torch_dtype=td, **load_kw)
     if adapter:
         model = PeftModel.from_pretrained(model, adapter)
     model.eval()
@@ -150,6 +154,9 @@ def main():
     ap.add_argument("--adapter", default=None)
     ap.add_argument("--dtype", choices=["fp16", "bf16"], default="fp16",
                     help="V100S (sm_70): fp16; Ampere+: bf16")
+    ap.add_argument("--load-4bit", action="store_true",
+                    help="NF4 quantization, for a base model too large for one card "
+                         "at fp16 (e.g. 32B on a 32 GB V100S). Untested on sm_70.")
     ap.add_argument("--out", default="preds/fold0.jsonl")
     ap.add_argument("--preds", nargs="+", default=["preds/fold*.jsonl"])
     args = ap.parse_args()
@@ -166,7 +173,8 @@ def main():
         import os
         os.makedirs(os.path.dirname(args.out) or ".", exist_ok=True)
         generate(df, args.fold, args.model, args.adapter, args.k, args.features,
-                 args.out, dtype=args.dtype)
+                 args.out, dtype=args.dtype,
+                 load_4bit=args.load_4bit)
     elif args.score:
         score(df, args.preds)
     return 0

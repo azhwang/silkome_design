@@ -22,6 +22,17 @@ FOLD="${SLURM_ARRAY_TASK_ID:-0}"
 # Resolve the adapter: a fold killed at the walltime during epoch 2 has no top-level
 # adapter (trainer.save_model never ran) but does have save_strategy=epoch
 # checkpoints, so fall back to the newest checkpoint-N rather than failing.
+PD="${PREDS_DIR:-preds}"; mkdir -p "$PD"
+# ADAPTER=none evaluates the BASE model with no adapter, to measure what the
+# untrained model reads from the in-context anchors. Pair it with PREDS_DIR so a
+# base-model run does not overwrite the trained student's predictions.
+if [ "${ADAPTER:-}" = "none" ]; then
+    echo "fold $FOLD: BASE model ${MODEL:-Qwen/Qwen2.5-7B-Instruct}, no adapter -> $PD"
+    "$PY" eval_student.py --generate --data-path sp_labels.parquet --fold "$FOLD" \
+        --model "${MODEL:-Qwen/Qwen2.5-7B-Instruct}" ${QUANT:+--load-4bit} \
+        --dtype fp16 --out "$PD/fold$FOLD.jsonl"
+    exit 0
+fi
 A="runs/fold$FOLD"
 # ADAPTER_MODE=epoch1 forces the FIRST epoch checkpoint on every fold, so all folds
 # are evaluated after an identical amount of training even when some folds complete
@@ -36,7 +47,7 @@ fi
 echo "fold $FOLD using adapter: $A"
 "$PY" eval_student.py --generate --data-path sp_labels.parquet --fold "$FOLD" \
     --model "${MODEL:-Qwen/Qwen2.5-7B-Instruct}" --adapter "$A" \
-    --dtype fp16 --out "preds/fold$FOLD.jsonl"
+    --dtype fp16 --out "$PD/fold$FOLD.jsonl"
 # When all folds are done, score the full out-of-fold vector (fast, CPU, login node):
 #   ssh -o BatchMode=yes engaging 'cd '"$S"'/silkome_design && '"$PY"' \
 #     eval_student.py --score --data-path sp_labels.parquet --preds "preds/fold*.jsonl"'
