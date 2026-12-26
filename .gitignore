@@ -55,3 +55,6 @@ eval_fold*.log
 runs/
 preds/
 esm_d1_*.npz
+ssdb_mechanical_properties.json
+ssdb_organisms.json
+ssdb_individuals.json

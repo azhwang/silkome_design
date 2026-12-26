@@ -1,0 +1,16 @@
+{
+  "measured_individuals": 391,
+  "measured_families": 27,
+  "benchmark_individuals": 270,
+  "benchmark_families": 26,
+  "benchmark_genera": 111,
+  "unsequenced_measured": 121,
+  "new_families_available": [
+    "Linyphiidae"
+  ],
+  "new_genera_available": 52,
+  "organism_families": 76,
+  "families_with_sequence_no_measurement": 49,
+  "measured_families_absent_from_organisms": [],
+  "max_families_by_sequencing_alone": 27
+}

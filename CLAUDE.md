@@ -367,6 +367,27 @@ Full roadmap (5 stages):
   the Markdown and rerun the script to regenerate. LaTeX aux files are
   gitignored.
 
+- **Scoping: more families via SRA/TSA assembly is NOT possible
+  (`ssdb_coverage.py`, `SCOPING_more_families.md`): DONE, negative.** Pulled the
+  SSDB public API (`api/{mechanical_properties,organisms,individuals}`, no key,
+  25/page). A family can enter a supervised benchmark only with BOTH a sequence
+  and a measured label, and **SSDB has measured dragline for exactly 27
+  families**; the benchmark already has 26. So sequencing all 121
+  measured-but-unsequenced individuals buys **+1 family** (Linyphiidae, 2
+  individuals), +52 genera (111 -> 163), +121 individuals (270 -> 391, +45%) --
+  and 71 of the 121 are Araneidae, the already-dominant clade, so it deepens the
+  imbalance. **The family ceiling is set by the MEASUREMENT side, so no amount of
+  assembly moves it past 27.** Conversely SSDB holds organism records for 76
+  families: **49 families have sequence records and no measured silk at all**, so
+  the label side is ~3x poorer than the sequence side and the binding constraint
+  is fiber tensile testing, not bioinformatics -- a collaborator ask, not a
+  pipeline. Caveats: `ncbi_url` is a taxonomy-browser link, NOT a sequence
+  accession, so sequence availability for those 49 is unverified (and moot while
+  they have no labels); and no packaged HF dataset reaches further
+  (`lamm-mit/silkome-masp` is 1,033 MaSp sequences across only 17 families, a
+  subset). Numbers in `ssdb_coverage.json`; options and recommendation in
+  `SCOPING_more_families.md`.
+
 **Immediate next step:** the benchmark's two findings now both stand, and the
 LLM-reasoning side is closed off by training as well as by prompting.
 (1) POSITIVE: MaSp sequence -> toughness generalizes across held-out families on
