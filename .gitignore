@@ -54,3 +54,4 @@ grpo_fold*.log
 eval_fold*.log
 runs/
 preds/
+esm_d1_*.npz

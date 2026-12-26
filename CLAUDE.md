@@ -297,6 +297,35 @@ Full roadmap (5 stages):
   `longest`/`top2` edge (+0.26 vs +0.22) has fully overlapping CIs and is the
   best of 28 cells, so it is not claimable. Numbers in
   `embed_pooling_results_family.json`.
+- **Weak-label distillation from the per-chain set adds NOTHING
+  (`weak_label_distill.py`): RUN.** The last lever that adds DATA rather than
+  re-slicing the 270 individuals. Fit ESM-2 35M -> d1 per-chain property on the
+  1,726 weakly-labelled sequences, apply those heads to every MaSp sequence of
+  each measured individual, pool (length-weighted mean / max / min) and use as
+  features. The weak heads learn d1 well (5-fold CV on d1: strength +0.593,
+  log10_toughness **+0.959**) -- the latter itself re-confirming that d1
+  per-chain toughness is ~entirely chain length.
+
+  | features | toughness (partial) | strain (partial) | strength | E |
+  |---|---|---|---|---|
+  | weak_only | +0.14 (**-0.04**) | +0.18 (+0.11) | +0.05 (-0.03) | -0.05 |
+  | esm (control) | +0.33 (+0.29) | +0.22 (+0.20) | +0.13 (+0.11) | +0.08 |
+  | esm+weak | +0.34 (+0.30) | +0.23 (+0.20) | +0.13 (+0.10) | +0.08 |
+
+  Family-wise null (95th of max rho, 50 perms): +0.195. **`weak_only` scores
+  pooled +0.28 on toughness but within-fold +0.14 and partial -0.04**, i.e. the
+  distilled feature is a sampling-effort/length proxy -- the very shortcut the
+  benchmark controls for -- not transferable chemistry. esm+weak moves +0.33 ->
+  +0.34 (partial +0.29 -> +0.30), inside the noise. Numbers in
+  `weak_distill_results_family.json`; d1 embedding cache gitignored.
+- **Open-model scale curve is FLAT (base-model in-context probe, all 270):**
+  7B +0.102 [-0.052,+0.243], 14B +0.072 [-0.083,+0.216], **32B +0.099
+  [-0.029,+0.226] (partial +0.052, pred_cv 0.373)** -- every CI spans 0. So 4.5x
+  the parameters buys nothing and the gap to calibrated GPT-5.5 (+0.27) is a
+  capability gap, not a parameter-count one. 32B's pred_cv 0.373 is the closest
+  any open model gets to the 0.48 label CV: it spreads predictions better while
+  ranking no better. (32B needed fp16 sharding over 3 V100S; no bitsandbytes in
+  the env.) Recorded in `student_grpo_results.json`.
 - **Variance decomposition RECOMPUTED on the species-mean labels** (the figures
   quoted in the ceiling bullet above and in BENCHMARK.md section 6 are from the
   OLD raw per-individual target and are stale for the current benchmark).
