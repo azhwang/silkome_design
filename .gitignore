@@ -60,3 +60,7 @@ ssdb_organisms.json
 ssdb_individuals.json
 esm_ext_all_*.npz
 esm_masp_ext_*.npz
+esm_domsplit_*.npz
+domain_split_results_*_oof.csv
+domain_split_results_[AB]_*.json
+domain_split_results_sens*.json

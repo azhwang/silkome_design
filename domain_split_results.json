@@ -1,0 +1,351 @@
+{
+ "model": "esm2_t12_35M_UR50D",
+ "cv": "family",
+ "split": {
+  "rows": 270,
+  "unmatched_sequences": 0,
+  "rows_with_whole": 270,
+  "rows_with_domain": 270,
+  "rows_with_flank": 270,
+  "rows_with_ntd": 244,
+  "rows_with_ctd": 242,
+  "domain_motif_density": 0.0003633882032020987,
+  "flank_motif_density": 0.18259571146425768,
+  "n_domain": 1031,
+  "n_flank": 1160,
+  "median_domain_len": 100,
+  "median_flank_len": 279
+ },
+ "domain_len": {
+  "NTD": 130,
+  "CTD": 100
+ },
+ "analyses": {
+  "A_domain_vs_flank": {
+   "n": 270,
+   "families": 26,
+   "null95": 0.22031921749018032,
+   "cells": {
+    "esm_whole": {
+     "strength": {
+      "rho": 0.13589333576399057,
+      "partial_rho_given_n_seqs": 0.14680757981291526,
+      "pooled_rho": 0.12996656123956787,
+      "p_familywise": 0.6470588235294118
+     },
+     "toughness": {
+      "rho": 0.3208874861491477,
+      "partial_rho_given_n_seqs": 0.3296602608364337,
+      "pooled_rho": 0.3157179152966624,
+      "p_familywise": 0.0196078431372549
+     },
+     "E": {
+      "rho": 0.08248213585002549,
+      "partial_rho_given_n_seqs": 0.0815852291295207,
+      "pooled_rho": -0.032033386280481524,
+      "p_familywise": 0.9411764705882353
+     },
+     "strain": {
+      "rho": 0.2358463343040228,
+      "partial_rho_given_n_seqs": 0.2420934473021349,
+      "pooled_rho": 0.1775361685299117,
+      "p_familywise": 0.058823529411764705
+     }
+    },
+    "comp_whole": {
+     "strength": {
+      "rho": 0.16079644437685625,
+      "partial_rho_given_n_seqs": 0.16548841714044407,
+      "pooled_rho": 0.10604384408619676,
+      "p_familywise": 0.39215686274509803
+     },
+     "toughness": {
+      "rho": 0.24980793693463252,
+      "partial_rho_given_n_seqs": 0.2760313614291307,
+      "pooled_rho": 0.27809048207219733,
+      "p_familywise": 0.0196078431372549
+     },
+     "E": {
+      "rho": 0.04197072152526677,
+      "partial_rho_given_n_seqs": 0.020483370730884295,
+      "pooled_rho": -0.029848889924436434,
+      "p_familywise": 1.0
+     },
+     "strain": {
+      "rho": 0.2610688734454431,
+      "partial_rho_given_n_seqs": 0.26579691809350225,
+      "pooled_rho": 0.23701669142789616,
+      "p_familywise": 0.0196078431372549
+     }
+    },
+    "esm_domain": {
+     "strength": {
+      "rho": 0.07655457791376934,
+      "partial_rho_given_n_seqs": 0.06947881785958734,
+      "pooled_rho": 0.02321943060658072,
+      "p_familywise": 0.9803921568627451
+     },
+     "toughness": {
+      "rho": 0.2025713828501612,
+      "partial_rho_given_n_seqs": 0.19933248040794826,
+      "pooled_rho": 0.11456139084336332,
+      "p_familywise": 0.13725490196078433
+     },
+     "E": {
+      "rho": 0.03330309976485253,
+      "partial_rho_given_n_seqs": 0.04018722344857323,
+      "pooled_rho": 0.05544889480693085,
+      "p_familywise": 1.0
+     },
+     "strain": {
+      "rho": 0.13763536539114068,
+      "partial_rho_given_n_seqs": 0.1273405013925164,
+      "pooled_rho": 0.16072712487836277,
+      "p_familywise": 0.6078431372549019
+     }
+    },
+    "comp_domain": {
+     "strength": {
+      "rho": 0.09191111277446766,
+      "partial_rho_given_n_seqs": 0.08226631533961588,
+      "pooled_rho": 0.061083805169732365,
+      "p_familywise": 0.9215686274509803
+     },
+     "toughness": {
+      "rho": 0.20579784863868592,
+      "partial_rho_given_n_seqs": 0.22073059834058664,
+      "pooled_rho": 0.211783757074262,
+      "p_familywise": 0.11764705882352941
+     },
+     "E": {
+      "rho": 0.0140437109066474,
+      "partial_rho_given_n_seqs": 0.026273850663232835,
+      "pooled_rho": -0.013445047695139394,
+      "p_familywise": 1.0
+     },
+     "strain": {
+      "rho": -0.046646232223698764,
+      "partial_rho_given_n_seqs": -0.0378765879850519,
+      "pooled_rho": -0.29441906182814565,
+      "p_familywise": 1.0
+     }
+    },
+    "esm_flank": {
+     "strength": {
+      "rho": 0.08496079423218038,
+      "partial_rho_given_n_seqs": 0.09593850381651593,
+      "pooled_rho": 0.043980254364498976,
+      "p_familywise": 0.9411764705882353
+     },
+     "toughness": {
+      "rho": 0.2954070421031304,
+      "partial_rho_given_n_seqs": 0.3053997957610853,
+      "pooled_rho": 0.23147375320139532,
+      "p_familywise": 0.0196078431372549
+     },
+     "E": {
+      "rho": -0.020307265787474514,
+      "partial_rho_given_n_seqs": -0.03840761228635618,
+      "pooled_rho": -0.07975637044722163,
+      "p_familywise": 1.0
+     },
+     "strain": {
+      "rho": 0.2548468589972355,
+      "partial_rho_given_n_seqs": 0.2529581828434067,
+      "pooled_rho": 0.23185347170453732,
+      "p_familywise": 0.0196078431372549
+     }
+    },
+    "comp_flank": {
+     "strength": {
+      "rho": 0.010741984416183186,
+      "partial_rho_given_n_seqs": -0.00033450693788340813,
+      "pooled_rho": -0.10293956714386203,
+      "p_familywise": 1.0
+     },
+     "toughness": {
+      "rho": 0.1834569299468016,
+      "partial_rho_given_n_seqs": 0.19949888135219118,
+      "pooled_rho": 0.15345850720561297,
+      "p_familywise": 0.21568627450980393
+     },
+     "E": {
+      "rho": 0.06949318135123418,
+      "partial_rho_given_n_seqs": 0.05926694918775123,
+      "pooled_rho": -0.03672368225230819,
+      "p_familywise": 1.0
+     },
+     "strain": {
+      "rho": 0.21097941422310584,
+      "partial_rho_given_n_seqs": 0.21268187340700856,
+      "pooled_rho": 0.13257527674746472,
+      "p_familywise": 0.11764705882352941
+     }
+    }
+   }
+  },
+  "B_ntd_vs_ctd": {
+   "n": 216,
+   "families": 20,
+   "null95": 0.26939118911495163,
+   "cells": {
+    "esm_whole": {
+     "strength": {
+      "rho": 0.1879860477986965,
+      "partial_rho_given_n_seqs": 0.17526808530357435,
+      "pooled_rho": 0.10245682032748807,
+      "p_familywise": 0.43137254901960786
+     },
+     "toughness": {
+      "rho": 0.29271433706163674,
+      "partial_rho_given_n_seqs": 0.25758039644346875,
+      "pooled_rho": 0.2459020593279379,
+      "p_familywise": 0.0392156862745098
+     },
+     "E": {
+      "rho": 0.0946225834468041,
+      "partial_rho_given_n_seqs": 0.07637053726224409,
+      "pooled_rho": -0.008485127066784675,
+      "p_familywise": 0.8627450980392157
+     },
+     "strain": {
+      "rho": 0.12301966532432268,
+      "partial_rho_given_n_seqs": 0.12662465321707536,
+      "pooled_rho": 0.14804187718130413,
+      "p_familywise": 0.7843137254901961
+     }
+    },
+    "comp_whole": {
+     "strength": {
+      "rho": 0.1652039293812648,
+      "partial_rho_given_n_seqs": 0.15010523795440472,
+      "pooled_rho": -0.05638444582043956,
+      "p_familywise": 0.5490196078431373
+     },
+     "toughness": {
+      "rho": 0.13578078876029726,
+      "partial_rho_given_n_seqs": 0.15501370116567287,
+      "pooled_rho": 0.008089898085654459,
+      "p_familywise": 0.7450980392156863
+     },
+     "E": {
+      "rho": 0.10223148524663143,
+      "partial_rho_given_n_seqs": 0.08912571789145497,
+      "pooled_rho": -0.007668825810131683,
+      "p_familywise": 0.8627450980392157
+     },
+     "strain": {
+      "rho": 0.25686372397794327,
+      "partial_rho_given_n_seqs": 0.24197731368294673,
+      "pooled_rho": 0.3612945832112161,
+      "p_familywise": 0.09803921568627451
+     }
+    },
+    "esm_ntd": {
+     "strength": {
+      "rho": 0.0046596383526749064,
+      "partial_rho_given_n_seqs": 0.016801535993441995,
+      "pooled_rho": -0.11022883180931113,
+      "p_familywise": 1.0
+     },
+     "toughness": {
+      "rho": 0.11929076625385562,
+      "partial_rho_given_n_seqs": 0.09576708231523444,
+      "pooled_rho": 0.018269701395467835,
+      "p_familywise": 0.7843137254901961
+     },
+     "E": {
+      "rho": -0.17260492490392262,
+      "partial_rho_given_n_seqs": -0.15550209408482896,
+      "pooled_rho": -0.11415773613372343,
+      "p_familywise": 1.0
+     },
+     "strain": {
+      "rho": 0.2003624248414697,
+      "partial_rho_given_n_seqs": 0.1794426291497024,
+      "pooled_rho": 0.19457383246402346,
+      "p_familywise": 0.4117647058823529
+     }
+    },
+    "comp_ntd": {
+     "strength": {
+      "rho": 0.05439071111308238,
+      "partial_rho_given_n_seqs": 0.05988399316167658,
+      "pooled_rho": -0.16336585936407513,
+      "p_familywise": 1.0
+     },
+     "toughness": {
+      "rho": -0.12130047909542405,
+      "partial_rho_given_n_seqs": -0.14934951653707504,
+      "pooled_rho": -0.3238144405820947,
+      "p_familywise": 1.0
+     },
+     "E": {
+      "rho": -0.07112938632175358,
+      "partial_rho_given_n_seqs": -0.08630290786980982,
+      "pooled_rho": -0.15645059598972294,
+      "p_familywise": 1.0
+     },
+     "strain": {
+      "rho": 0.19474019234841752,
+      "partial_rho_given_n_seqs": 0.17285395634112125,
+      "pooled_rho": 0.2029799507580917,
+      "p_familywise": 0.43137254901960786
+     }
+    },
+    "esm_ctd": {
+     "strength": {
+      "rho": 0.04674977171320363,
+      "partial_rho_given_n_seqs": 0.041372495150610165,
+      "pooled_rho": -0.001466518369702764,
+      "p_familywise": 1.0
+     },
+     "toughness": {
+      "rho": 0.2262964916653105,
+      "partial_rho_given_n_seqs": 0.20316081337643221,
+      "pooled_rho": 0.21899646466432168,
+      "p_familywise": 0.1568627450980392
+     },
+     "E": {
+      "rho": 0.09707907883364726,
+      "partial_rho_given_n_seqs": 0.07619334661491,
+      "pooled_rho": 0.05105782761616632,
+      "p_familywise": 0.8627450980392157
+     },
+     "strain": {
+      "rho": 0.07320896863468535,
+      "partial_rho_given_n_seqs": 0.10747268323636183,
+      "pooled_rho": -0.0828239033107719,
+      "p_familywise": 0.9607843137254902
+     }
+    },
+    "comp_ctd": {
+     "strength": {
+      "rho": 0.09655589253591057,
+      "partial_rho_given_n_seqs": 0.07518554822442637,
+      "pooled_rho": -0.12779609042876316,
+      "p_familywise": 0.8627450980392157
+     },
+     "toughness": {
+      "rho": 0.1068813772271293,
+      "partial_rho_given_n_seqs": 0.14532668545167943,
+      "pooled_rho": -0.1469971457409689,
+      "p_familywise": 0.8235294117647058
+     },
+     "E": {
+      "rho": 0.13726817160442825,
+      "partial_rho_given_n_seqs": 0.10840040401237878,
+      "pooled_rho": 0.029618458068711224,
+      "p_familywise": 0.7058823529411765
+     },
+     "strain": {
+      "rho": 0.04587384761416246,
+      "partial_rho_given_n_seqs": 0.11283677405871698,
+      "pooled_rho": -0.148237174447238,
+      "p_familywise": 1.0
+     }
+    }
+   }
+  }
+ }
+}
