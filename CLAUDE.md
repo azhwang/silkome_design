@@ -326,26 +326,35 @@ Full roadmap (5 stages):
   any open model gets to the 0.48 label CV: it spreads predictions better while
   ranking no better. (32B needed fp16 sharding over 3 V100S; no bitsandbytes in
   the env.) Recorded in `student_grpo_results.json`.
-- **Variance decomposition RECOMPUTED on the species-mean labels** (the figures
-  quoted in the ceiling bullet above and in BENCHMARK.md section 6 are from the
-  OLD raw per-individual target and are stale for the current benchmark).
-  Between-group variance share, denoised labels:
+- **Variance decomposition now REPRODUCIBLE (`benchmark_ceiling.py --labels
+  both`): the earlier hand-run table in this file was partly WRONG and the "E"
+  finding it supported is RETRACTED.** The TODO is done: the module takes
+  `--labels {raw,species_mean,both}` and writes both blocks to
+  `benchmark_ceiling_results.json`. Between-group share of rank variance:
 
-  | target | family | genus | species | label CV | best model |
+  | level | labels, population | strength | toughness | E | strain |
   |---|---|---|---|---|---|
-  | strength | 0.17 | 0.52 | 0.98 | 0.41 | +0.14 |
-  | toughness | 0.26 | 0.61 | 0.99 | 0.48 | **+0.33** |
-  | E | 0.25 | 0.59 | 0.98 | 0.56 | ~0 |
-  | strain | **0.35** | 0.58 | 0.99 | 0.32 | +0.27 |
+  | family | raw, 391 SSDB | 0.09 | 0.20 | 0.07 | 0.26 |
+  | family | species-mean, 391 SSDB | 0.11 | 0.22 | 0.08 | 0.30 |
+  | family | species-mean, 270 benchmark | 0.16 | 0.28 | **0.11** | 0.33 |
+  | genus | species-mean, 270 benchmark | 0.51 | 0.60 | 0.44 | 0.63 |
 
-  Denoising raised every share (family 0.07-0.09 -> 0.17-0.25 for strength/E;
-  species 0.73 -> ~0.99). Two live observations: **strain has the highest
-  between-family share (0.35) but not the highest rho**, so it may be
-  under-modeled; and **E has 0.25 between-family share yet every
-  representation scores ~0 at both family and genus level**, so E's
-  phylogenetic structure is apparently not MaSp-encoded -- a finding, not a
-  modeling gap. TODO: give `benchmark_ceiling.py` a species-mean option so
-  BENCHMARK.md section 6 can be updated reproducibly rather than from this note.
+  Label CV on the 270 (reproduces exactly): 0.41 / 0.48 / 0.56 / 0.32.
+  **Corrections to the previous note:** it gave E a family share of 0.25 and a
+  genus share of 0.59; the real values on that same 270-row frame are **0.11 and
+  0.44**. So the "live observation" that *E has real between-family variance yet
+  every representation scores ~0, therefore E is not MaSp-encoded* **does not
+  hold** -- E has the second-smallest family share of the four, so scoring ~0 on
+  it is the ordinary explanation (nothing there to predict), exactly as for
+  strength. Strain does still have the largest family share (0.33) without the
+  largest rho, so the under-modelled-strain observation stands. Two further
+  facts worth keeping: the share depends on BOTH the label definition and the
+  population (391 SSDB samples vs the 270 benchmark rows), so any quoted figure
+  must name both; and under species-mean labels the **species-level oracle is
+  degenerate** (LOO mean of a species' members IS the label, rho = 1.00 by
+  construction), so only the genus oracle is informative there (+0.41 toughness).
+  A fresh SSDB pull gives 391 rows, not the 393 in the older committed JSON;
+  oracle values move by <= 0.03.
 - **Benchmark write-up: DRAFTED.** `BENCHMARK.md` (repo root) is a working
   draft of the benchmark paper: abstract, motivation, data + SSDB
   species-mean denoising + the retracted-`pre_*` hygiene note, the
@@ -456,9 +465,10 @@ help, open bases up to 14B score +0.07-0.10 in context with CIs spanning 0, and
 the trained student does not beat its own untrained base (see the GRPO bullet). The deliverable is the benchmark
 paper (`BENCHMARK.md`): embeddings vs tools vs composition vs LLM reasoning
 (prompted, calibrated, and trained) vs the n_seqs/taxonomy shortcuts, under
-family-held-out CV with the ceiling analysis and the species-mean denoising. For
-more families the only route is assembling transcriptomes from SSDB SRA/TSA
-(heavy; out of scope).
+family-held-out CV with the ceiling analysis and the species-mean denoising.
+More families is NOT available by sequencing: SSDB has measured dragline for
+exactly 27 families and the benchmark has 26, so the binding constraint is fiber
+tensile testing, not bioinformatics (see the scoping and extension bullets).
 
 ## Setup
 

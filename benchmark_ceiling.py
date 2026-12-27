@@ -89,6 +89,19 @@ def between_group_share(df, key):
     return out
 
 
+def species_mean_labels(df):
+    """Replace each row's targets by the mean over all rows of its species.
+
+    The benchmark's recommended target is the species mean (ssdb_labels.py), so
+    the ceiling and the variance decomposition have to be available on that
+    target too -- on the raw per-individual labels they understate how much
+    structure the denoised benchmark actually has between families."""
+    out = df.copy()
+    for t in TARGETS:
+        out[t] = df.groupby("species")[t].transform("mean")
+    return out
+
+
 def noise_floor(df, verbose=True):
     res = {"n": len(df), "measurement_cv": {}, "oracle": {}, "between_group_share": {}}
     for t in TARGETS:
@@ -201,10 +214,26 @@ def _synthetic_ssdb(seed=0):
     return _parse_ssdb_records(recs)
 
 
+def _test_species_mean():
+    df = pd.DataFrame({"species": ["a", "a", "b"], "genus": ["g", "g", "h"],
+                       "family": ["f", "f", "f"],
+                       **{t: [1.0, 3.0, 10.0] for t in TARGETS},
+                       **{t + "_sd": [0.1, 0.1, 0.1] for t in TARGETS}})
+    sm = species_mean_labels(df)
+    for t in TARGETS:
+        assert list(sm[t]) == [2.0, 2.0, 10.0], (t, list(sm[t]))
+    assert list(df[TARGETS[0]]) == [1.0, 3.0, 10.0], "input must not be mutated"
+    # within-species variance is gone, so the species share is exactly 1
+    assert abs(between_group_share(sm, "species")[TARGETS[0]] - 1.0) < 1e-9
+    return True
+
+
 def self_test():
     from species_model import synthetic_dataset
     print("Synthetic self-test (no files).\n")
     ssdb = _synthetic_ssdb()
+    assert _test_species_mean()
+    print("  [PASS] species-mean relabelling collapses within-species variance")
     nf = noise_floor(ssdb)
     df = synthetic_dataset(n_genera=40)
     kb = known_biology(df, min_family=5)
@@ -233,14 +262,25 @@ def main():
     ap.add_argument("--ssdb", help="SSDB mechanical_properties JSON (diagnostic 1)")
     ap.add_argument("--data-path", help="silkome-full-idv-grouped parquet (diagnostic 2)")
     ap.add_argument("--out", help="write results JSON")
+    ap.add_argument("--labels", choices=["raw", "species_mean", "both"], default="both",
+                    help="target for the ceiling/variance tables. 'raw' is the "
+                         "per-individual measurement; 'species_mean' is the "
+                         "benchmark's recommended denoised target.")
     args = ap.parse_args()
 
     if not args.ssdb and not args.data_path:
         sys.exit(0 if self_test() else 1)
     res = {}
     if args.ssdb:
-        res["noise_floor"] = noise_floor(load_ssdb(args.ssdb))
-        print()
+        df = load_ssdb(args.ssdb)
+        want = ["raw", "species_mean"] if args.labels == "both" else [args.labels]
+        for lab in want:
+            if len(want) > 1:
+                print(f"--- labels: {lab} ---")
+            d = df if lab == "raw" else species_mean_labels(df)
+            r = noise_floor(d)
+            res["noise_floor" if lab == "raw" else "noise_floor_species_mean"] = r
+            print()
     if args.data_path:
         res["known_biology"] = known_biology(load_idv_grouped(args.data_path))
     if args.out:

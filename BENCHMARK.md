@@ -18,7 +18,7 @@ Silkome Database (SSDB) linked to assembled sequences, with **whole taxonomic fa
 out** in cross-validation, we find: (1) the *number* of sequences recovered per individual
 is a clade-level shortcut that predicts toughness and strain at ρ ≈ +0.4 pooled but drops to
 a family-average +0.07 (inconsistent in sign) once whole families are held out; (2) a leave-one-out species-mean oracle caps individual-level rank
-correlation at ρ ≈ +0.25, i.e. most variance is within-species and not predictable from
+correlation at ρ ≈ +0.29, i.e. most variance is within-species and not predictable from
 sequence; (3) after denoising labels to **species-mean** values (pooling SSDB's extra
 same-species measurements), **MaSp sequence predicts toughness across held-out families**,
 ρ = +0.33 for ESM-2 embeddings and +0.26 for both amino-acid composition and hand-built
@@ -157,7 +157,11 @@ multiple comparisons. Bootstrap 95% CIs are over individuals.
 - **tools** — 66 intensive `bio_tools` features (motif coverage/run-lengths, β-span,
   hydropathy, charge, disorder, repeat periods), mean and max over MaSp; ridge and
   gradient-boosted trees.
-- **ESM-2** — mean-pooled 35M and 650M embeddings over the MaSp sequences.
+- **ESM-2** — 35M and 650M embeddings, mean-pooled over residues and then combined across
+  an individual's MaSp sequences by a **length-weighted mean**. Seven aggregation variants
+  were compared (mean, longest-only, top-2, max-pool, mean+max, MaSp1/MaSp2 split); the
+  length-weighted mean is the best for toughness and no variant reliably improves anything,
+  so the choice is not doing hidden work.
 
 **Reasoning LLM** (`species_trace_generation.py`; GPT-5.5, 1,080 calls, 0 errors): one prompt
 per individual giving its MaSp sequences and asking for the four properties, in four
@@ -191,7 +195,12 @@ as sequence→mechanics signal.
 
 ## 6. Result 2 — how much signal is there (the ceiling)
 
-From `benchmark_ceiling.py`, on the 393 SSDB samples with all four properties.
+From `benchmark_ceiling.py`, on the 391 SSDB samples with all four properties. (An earlier
+draft said 393; a fresh pull of the SSDB API yields 391, and the oracle values move by ≤ 0.03.
+The two differ only in numeric parsing of a couple of records.) The tables below are reported
+on **both** label definitions, because the benchmark's recommended target is the species mean
+(§2.2) while the ceiling argument for denoising is made on the raw per-individual labels:
+`--labels both` writes both blocks.
 
 ![Data ceiling: leave-one-out group-mean oracle correlation (left) and the
 between-group share of rank variance at species / genus / family level (right).
@@ -205,24 +214,38 @@ strength 0.15, toughness 0.30, E 0.22, strain 0.20.
 species (sequences are ~constant within a species, so this is the ceiling for any
 sequence-based predictor at the individual level):
 
-| oracle | strength | toughness | E | strain |
+| oracle (raw labels) | strength | toughness | E | strain |
 |---|---|---|---|---|
-| species mean (LOO) | +0.21 | +0.26 | +0.19 | +0.26 |
-| genus mean (LOO) | +0.06 | +0.21 | +0.04 | +0.34 |
+| species mean (LOO) | +0.22 | +0.29 | +0.19 | +0.28 |
+| genus mean (LOO) | +0.06 | +0.20 | +0.05 | +0.34 |
 
-**Between-group share of rank variance** (what survives holding a clade out):
+Under species-mean labels this oracle is **degenerate at the species level by construction**
+(the leave-one-out mean of a species' members *is* the label, so ρ = 1.00 and carries no
+information); the informative row there is the genus oracle: +0.24 strength, **+0.41
+toughness**, +0.20 E, +0.50 strain.
 
-| level | strength | toughness | E | strain |
-|---|---|---|---|---|
-| species | 0.73 | 0.73 | 0.74 | 0.73 |
-| genus | 0.35 | 0.42 | 0.35 | 0.49 |
-| family | **0.09** | 0.20 | **0.07** | 0.26 |
+**Between-group share of rank variance** (what survives holding a clade out). Reported on
+both label definitions and both populations, because the share depends on each — the 391
+SSDB samples include individuals with no sequence, the 270 are the benchmark proper:
 
-**Reading.** Individual-level prediction caps at ρ ≈ +0.25 — most variance is within-species
-(measurement + biological) and unpredictable from sequence. This is why we denoise to
-species means (§2.2). And **for strength and E only 7–9% of variance is at the family
-level**, so family-held-out CV leaves almost nothing to predict there — matching the ≈ 0
-results for those two properties throughout.
+| level | labels | strength | toughness | E | strain |
+|---|---|---|---|---|---|
+| species | raw, 391 | 0.74 | 0.74 | 0.75 | 0.74 |
+| genus | raw, 391 | 0.35 | 0.42 | 0.35 | 0.49 |
+| family | raw, 391 | **0.09** | 0.20 | **0.07** | 0.26 |
+| species | species-mean, 391 | 1.00 | 1.00 | 1.00 | 1.00 |
+| genus | species-mean, 391 | 0.46 | 0.53 | 0.41 | 0.59 |
+| family | species-mean, 391 | 0.11 | 0.22 | 0.08 | 0.30 |
+| genus | species-mean, 270 | 0.51 | 0.60 | 0.44 | 0.63 |
+| family | species-mean, 270 | **0.16** | 0.28 | **0.11** | 0.33 |
+
+**Reading.** Individual-level prediction caps at ρ ≈ +0.29 on raw labels — most variance is
+within-species (measurement + biological) and unpredictable from sequence. This is why we
+denoise to species means (§2.2). Denoising raises every between-group share, but it does not
+change the ordering: **strength and E keep the smallest family-level share on every label
+definition and population** (0.07–0.16), so family-held-out CV leaves little to predict for
+them — matching the ≈ 0 results for those two properties throughout, while toughness (0.20–0.28)
+and strain (0.26–0.33) keep the most.
 
 **Known biology is between-clade.** Hand-built mechanistic features — MaSp2 fraction, proline
 and GPGXX density, poly-alanine run lengths — show the textbook signal *pooled* but lose most
@@ -270,7 +293,8 @@ n_seqs after the semicolon; `*` = passes the family-wise permutation test (null 
   families — amino-acid composition (+0.26) and motif tools (+0.26) — all family-wise
   significant. This is the first solidly-established positive result on the benchmark.
 - **Strain** is a weaker second signal (composition +0.27\*, partial +0.23).
-- **Strength and E stay at ≈ 0**, as their 0.07–0.09 between-family variance share predicts.
+- **Strength and E stay at ≈ 0**, as their between-family variance share predicts — the
+  smallest of the four properties on every label definition and population (0.07–0.16, §6).
 - **Bigger embeddings don't help.** ESM-2 650M (19× the parameters) gives toughness +0.28,
   slightly *below* 35M; on genus CV the two match (+0.35/+0.36). The result is robust to
   embedding size but not strengthened by it — consistent with a data ceiling, not a capacity
