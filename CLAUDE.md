@@ -388,6 +388,49 @@ Full roadmap (5 stages):
   subset). Numbers in `ssdb_coverage.json`; options and recommendation in
   `SCOPING_more_families.md`.
 
+- **Benchmark EXTENDED from SSDB's public FASTA (`extended_benchmark.py`): RUN.
+  It works, adds no families, and exposes a duplication caveat in the headline
+  number.** SSDB's API serves no sequences, but its About page publishes a bulk
+  FASTA (`spider-silkome-database.v1.prot.fasta`, on the allowlisted
+  `*.amazonaws.com`), so NO assembly is needed. Established before using it:
+  11,155 records / 74 families; the header's second field is **NOT an NCBI
+  taxid** (intersects SSDB organism taxids in 1 of 1,522 and the HF `ncbi`
+  column in 0) so the join is on genus+species, which matches 189/189 HF
+  species; **all 1,192 benchmark MaSp sequences appear verbatim**, and every
+  individual's HF set is identical to (75) or a strict subset of (158) its
+  species pool, never a superset -- the FASTA is the species pool and HF is a
+  per-individual subset. **Every record is an NTD or a CTD** (5,879/5,276): the
+  benchmark predicts from terminal domains plus flanking repeat (73% still hold
+  poly-A, 68% GPGXX), never from full spidroins -- and terminal domains are the
+  standard spidroin phylogeny markers, which independently explains why the
+  signal is between-clade. Coverage: MaSp pools alone reach 330 individuals but
+  only **18** families, so `masp_sequences`'s fallback to all spidroins is what
+  keeps all **27** measured families (372 individuals).
+
+  | config | n | fam | toughness (partial) | strain (partial) |
+  |---|---|---|---|---|
+  | per-individual (published protocol) | 270 | 26 | +0.32 (+0.33) | +0.24 (+0.24) |
+  | per-individual, 1 row/species | 224 | 26 | +0.24 (+0.25) | +0.20 (+0.21) |
+  | species pools | 270 | 26 | **+0.35 (+0.32)** | **+0.31 (+0.29)** |
+  | species pools, 1 row/species | 224 | 26 | +0.28 (+0.25) | +0.24 (+0.21) |
+  | species pools, extended | 372 | 27 | +0.18 (+0.17) | +0.12 (+0.09) |
+  | species pools, extended, 1 row/species | 258 | 27 | +0.23 (+0.20) | +0.23 (+0.21) |
+
+  Control first: per-individual on the 270 reproduces the committed +0.331 as
+  +0.32 [+0.18,+0.43]. Readings: (1) the extension reaches 372 individuals / 258
+  species / 27 families, but **does not improve the result** -- like-for-like
+  (one row per species) toughness +0.28 -> +0.23 and strain +0.24 -> +0.23,
+  lower but with overlapping CIs and both still family-wise significant; only
+  Linyphiidae is added, exactly as `ssdb_coverage.py` predicted, so family-level
+  power is untouched. (2) **Species pooling BEATS per-individual sequences**
+  (+0.32 -> +0.35; deduped +0.24 -> +0.28), the same direction as
+  `embed_pooling.py`'s averaging-beats-longest finding. (3) **CAVEAT FOR THE
+  PAPER: same-species row duplication inflates within-fold rho.** Deduplicating
+  to one individual per species takes the published protocol from +0.32 to
+  **+0.24 [+0.09,+0.37]** (still p=0.02), so the conservative per-species
+  toughness number is ~+0.25, not +0.33. Strength and E stay ~0 throughout.
+  Numbers in `extended_benchmark_results.json`; caches gitignored.
+
 **Immediate next step:** the benchmark's two findings now both stand, and the
 LLM-reasoning side is closed off by training as well as by prompting.
 (1) POSITIVE: MaSp sequence -> toughness generalizes across held-out families on

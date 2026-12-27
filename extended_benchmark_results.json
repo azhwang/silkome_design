@@ -1,0 +1,245 @@
+{
+  "what": "Extending the measured-fiber benchmark with SSDB's public spidroin FASTA. ESM-2 35M length-weighted mean + [log n_seqs, log10 len mean/max], family-held-out CV, 5 folds x 5 repeats, family-wise permutation test.",
+  "source_fasta": "https://spider-silkome-db-bucket.s3.ap-northeast-1.amazonaws.com/fasta/spider-silkome-database.v1.prot.fasta",
+  "fasta_facts": {
+    "records": 11155,
+    "families": 74,
+    "species": 1010,
+    "regions": {
+      "CTD": 5879,
+      "NTD": 5276
+    },
+    "header": "id|internal_id|family|genus|species|gene|protein|region",
+    "internal_id_is_not_a_taxid": "intersects SSDB organism taxids in 1 of 1522 and the HF `ncbi` column in 0; join on genus+species, which matches 189/189 HF species",
+    "benchmark_sequences_all_present": "all 1192 benchmark MaSp sequences appear verbatim; every individual's HF set is identical to (75) or a strict subset of (158) its species pool, never a superset",
+    "benchmark_inputs_are_terminal_domains": "the 1192 split 642 CTD / 558 NTD, so the benchmark predicts from terminal domains plus flanking repeat (73% still contain poly-A, 68% GPGXX), not from full spidroins"
+  },
+  "coverage": {
+    "measured_individuals": 391,
+    "with_masp_pool": 330,
+    "with_masp_pool_families": 18,
+    "with_fallback_to_any_spidroin": 372,
+    "with_fallback_families": 27,
+    "no_pool_at_all": 19,
+    "note": "MaSp alone covers more individuals but only 18 families; the fallback species_model.masp_sequences already uses is what keeps all 27 measured families in play"
+  },
+  "cells": {
+    "270_individual": {
+      "toughness": {
+        "rho": 0.321,
+        "ci95": [
+          0.182,
+          0.425
+        ],
+        "partial": 0.33
+      },
+      "strain": {
+        "rho": 0.236,
+        "ci95": [
+          0.107,
+          0.344
+        ],
+        "partial": 0.242
+      },
+      "strength": {
+        "rho": 0.136,
+        "ci95": [
+          -0.011,
+          0.251
+        ],
+        "partial": 0.147
+      },
+      "E": {
+        "rho": 0.082,
+        "ci95": [
+          -0.047,
+          0.21
+        ],
+        "partial": 0.082
+      },
+      "n": 270,
+      "families": 26
+    },
+    "224_individual_dedup": {
+      "toughness": {
+        "rho": 0.245,
+        "ci95": [
+          0.093,
+          0.368
+        ],
+        "partial": 0.247
+      },
+      "strain": {
+        "rho": 0.197,
+        "ci95": [
+          0.047,
+          0.319
+        ],
+        "partial": 0.209
+      },
+      "strength": {
+        "rho": -0.033,
+        "ci95": [
+          -0.145,
+          0.089
+        ],
+        "partial": -0.035
+      },
+      "E": {
+        "rho": 0.03,
+        "ci95": [
+          -0.107,
+          0.143
+        ],
+        "partial": 0.015
+      },
+      "n": 224,
+      "families": 26
+    },
+    "270_species_pool": {
+      "toughness": {
+        "rho": 0.351,
+        "ci95": [
+          0.217,
+          0.464
+        ],
+        "partial": 0.324
+      },
+      "strain": {
+        "rho": 0.313,
+        "ci95": [
+          0.19,
+          0.421
+        ],
+        "partial": 0.286
+      },
+      "strength": {
+        "rho": 0.102,
+        "ci95": [
+          -0.02,
+          0.215
+        ],
+        "partial": 0.118
+      },
+      "E": {
+        "rho": -0.134,
+        "ci95": [
+          -0.269,
+          -0.002
+        ],
+        "partial": -0.108
+      },
+      "n": 270,
+      "families": 26
+    },
+    "224_species_dedup": {
+      "toughness": {
+        "rho": 0.285,
+        "ci95": [
+          0.148,
+          0.397
+        ],
+        "partial": 0.246
+      },
+      "strain": {
+        "rho": 0.244,
+        "ci95": [
+          0.115,
+          0.351
+        ],
+        "partial": 0.212
+      },
+      "strength": {
+        "rho": -0.012,
+        "ci95": [
+          -0.147,
+          0.118
+        ],
+        "partial": -0.001
+      },
+      "E": {
+        "rho": -0.154,
+        "ci95": [
+          -0.282,
+          -0.038
+        ],
+        "partial": -0.148
+      },
+      "n": 224,
+      "families": 26
+    },
+    "372_species_pool": {
+      "toughness": {
+        "rho": 0.181,
+        "ci95": [
+          0.063,
+          0.288
+        ],
+        "partial": 0.169
+      },
+      "strain": {
+        "rho": 0.123,
+        "ci95": [
+          0.005,
+          0.223
+        ],
+        "partial": 0.091
+      },
+      "strength": {
+        "rho": 0.057,
+        "ci95": [
+          -0.046,
+          0.173
+        ],
+        "partial": 0.073
+      },
+      "E": {
+        "rho": -0.016,
+        "ci95": [
+          -0.11,
+          0.089
+        ],
+        "partial": 0.007
+      },
+      "n": 372,
+      "families": 27
+    },
+    "258_species_dedup": {
+      "toughness": {
+        "rho": 0.226,
+        "ci95": [
+          0.112,
+          0.331
+        ],
+        "partial": 0.203
+      },
+      "strain": {
+        "rho": 0.229,
+        "ci95": [
+          0.106,
+          0.33
+        ],
+        "partial": 0.206
+      },
+      "strength": {
+        "rho": -0.046,
+        "ci95": [
+          -0.151,
+          0.071
+        ],
+        "partial": -0.037
+      },
+      "E": {
+        "rho": -0.035,
+        "ci95": [
+          -0.158,
+          0.083
+        ],
+        "partial": -0.038
+      },
+      "n": 258,
+      "families": 27
+    }
+  },
+  "reading": "1) The extension WORKS mechanically and needs no assembly: SSDB's published FASTA, joined on genus+species, lifts the benchmark from 270 individuals / 224 species / 26 families to 372 / 258 / 27. 2) It does NOT improve the result. Comparing like with like (one row per species), toughness goes +0.29 -> +0.23 and strain +0.24 -> +0.23: slightly lower, CIs overlapping, both still family-wise significant. As the scoping predicted, only one family (Linyphiidae) is added, so family-level power is untouched. 3) Species POOLING beats per-individual sequences on the same rows (+0.32 -> +0.35 toughness, +0.24 -> +0.31 strain; deduped +0.25 -> +0.29), i.e. averaging all of a species' MaSp records denoises the input -- the same direction as embed_pooling.py's finding that averaging beats longest-only. 4) CAVEAT FOR THE PAPER: same-species row duplication inflates within-fold rho. With species pools, individuals of one species are identical rows; with per-individual sequences they share a species-mean label. Deduplicating to one individual per species takes the published protocol from +0.32 to +0.25 [+0.09,+0.37] on toughness (still p=0.02). The conservative per-species number is +0.25, not +0.33."
+}

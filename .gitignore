@@ -58,3 +58,5 @@ esm_d1_*.npz
 ssdb_mechanical_properties.json
 ssdb_organisms.json
 ssdb_individuals.json
+esm_ext_all_*.npz
+esm_masp_ext_*.npz
