@@ -430,6 +430,16 @@ Full roadmap (5 stages):
   **+0.24 [+0.09,+0.37]** (still p=0.02), so the conservative per-species
   toughness number is ~+0.25, not +0.33. Strength and E stay ~0 throughout.
   Numbers in `extended_benchmark_results.json`; caches gitignored.
+  **Written into the paper (per the user's call, BOTH numbers are reported):**
+  new sections 7.1 (one-row-per-species robustness, both figures side by side)
+  and 7.2 (the extension and why it does not improve anything), the abstract,
+  and three limitations bullets (power -- corrected, since the earlier draft
+  wrongly called SRA/TSA assembly the route to more families; repeated-species
+  inflation; terminal-domains-not-whole-spidroins). Also corrected in the paper:
+  section 2.2 claimed the extra SSDB samples have "no sequences we can use"
+  (false -- species-level sequences exist in the FASTA), the rank-reward
+  limitation is now ruled out analytically rather than left open, and the
+  open-model scale bullet includes 32B. `BENCHMARK.pdf` rebuilt (13 pp.).
 
 **Immediate next step:** the benchmark's two findings now both stand, and the
 LLM-reasoning side is closed off by training as well as by prompting.

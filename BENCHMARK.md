@@ -23,7 +23,12 @@ sequence; (3) after denoising labels to **species-mean** values (pooling SSDB's 
 same-species measurements), **MaSp sequence predicts toughness across held-out families**,
 ρ = +0.33 for ESM-2 embeddings and +0.26 for both amino-acid composition and hand-built
 motif features, all passing a family-wise permutation test, with strain as a weaker second
-signal (composition +0.27); strength and E have no family-generalizable signal. (4) A
+signal (composition +0.27); strength and E have no family-generalizable signal. Because
+labels are species means while rows are individuals, we also report the conservative
+one-row-per-species score, ρ = +0.25 for ESM-2 — still family-wise significant; recovering
+species-level sequences for SSDB's remaining measured individuals (372 individuals, 27
+families) does not improve on either figure, since only one further family has both
+sequence and a measured label. (4) A
 reasoning LLM (GPT-5.5) prompted with the same sequences — with or without bioinformatics
 tool outputs or regression-model hints — at first **does not reach the regressor's accuracy**,
 and its one apparent tool-driven gain fails to replicate. But (5) the failure is
@@ -37,9 +42,9 @@ Finally, (6) **training does not rescue reasoning either**: a GRPO-trained 7B st
 (LoRA, one adapter per fold) reaches only ρ = +0.02 across held-out families, and fails to beat
 a constant prediction even on its own training prompts. The cause is base-model capability
 rather than reward design: measured without training, untrained open models score ρ = +0.10 (7B)
-and +0.07 (14B) in context — CIs spanning zero — where the calibrated frontier model reaches
-+0.27, and the trained student does not beat its own untrained base. Doubling the base does not
-close the gap, so this is not a parameter-count limit in that range. The negative result for LLM reasoning therefore survives training, not
++0.07 (14B) and +0.10 (32B) in context — every CI spanning zero — where the calibrated
+frontier model reaches +0.27, and the trained student does not beat its own untrained base.
+A 4.5× parameter range moves nothing, so this is not a parameter-count limit in that range. The negative result for LLM reasoning therefore survives training, not
 just prompting.
 
 ---
@@ -82,10 +87,22 @@ All 270 individuals match an SSDB dragline record exactly on the four properties
 is `idv` = the "IDV number" embedded in each SSDB record's SEM image URL (`IDV<number>`),
 recovered in `ssdb_labels.py`.
 
+**What the sequences are.** Every one of the 1,192 MaSp sequences used here appears verbatim
+in SSDB's public spidroin FASTA, and in that file **every record is a terminal domain** —
+5,879 C-terminal and 5,276 N-terminal, with no repetitive-core records at all. The 1,192
+split 642 CTD / 558 NTD. The models in this benchmark therefore predict fiber mechanics from
+spidroin *terminal domains plus whatever flanking repeat the assembly captured* (73% of them
+still contain a poly-A run and 68% a GPGXX motif), not from complete spidroins. This is worth
+stating plainly because terminal domains are the standard markers used for spidroin
+phylogeny, which gives an independent reason to expect the signal we find to be
+between-clade rather than mechanistic (§6.2, §8).
+
 ### 2.2 Species-mean labels (denoising)
 
-SSDB holds **446 dragline samples (393 with all four properties)** — more than the 270 that
-carry sequences. The extra samples have no sequences we can use, but 104 of them share a
+SSDB holds **446 dragline samples (391 with all four properties)** — more than the 270 that
+carry sequences. Those extra samples have no *per-individual* sequences in the Hugging Face
+packaging (species-level sequences can be recovered for most of them from SSDB's public
+FASTA; see §7.2, where doing so does not improve the benchmark), but 104 of them share a
 *species* with a sequenced individual. `ssdb_labels.py` averages all SSDB measurements of an
 individual's species into a lower-noise label (**112 of 270 rows denoised**, up to 7
 measurements pooled) and writes a parquet the model code reads unchanged. This adds no
@@ -276,6 +293,74 @@ n_seqs after the semicolon; `*` = passes the family-wise permutation test (null 
   ESM is highest on both, and strain shows more partial signal under genus CV than under
   family CV — consistent with strain's larger genus-level (0.49) than family-level (0.26)
   variance share in §6.
+
+### 7.1 Robustness: one individual per species
+
+Rows are individuals, but labels are species means (§2.2) and 34 species contribute more
+than one individual, so some species are represented several times with the same target. To
+see how much the headline depends on that, we re-ran the identical protocol on one
+individual per species (the one with the most SSDB label records), which reduces 270 rows to
+224 and leaves all 26 families in place. **We report both numbers throughout; neither is
+wrong, they answer different questions** — the per-individual figure is the score on the
+benchmark as distributed, and the per-species figure is the score when every species counts
+once.
+
+ESM-2 35M, MaSp, family-held-out CV, species-mean labels (partial beyond n_seqs after the
+semicolon):
+
+| rows | unit | toughness | strain | strength | E |
+|---|---|---|---|---|---|
+| 270 | per individual | +0.32 [+0.18,+0.43]; +0.33 | +0.24 [+0.11,+0.34]; +0.24 | +0.14 | +0.08 |
+| 224 | one per species | +0.24 [+0.09,+0.37]; +0.25 | +0.20 [+0.05,+0.32]; +0.21 | −0.03 | +0.03 |
+
+Both toughness cells pass the family-wise permutation test (p = 0.02). Repeated species
+inflate within-fold ρ by roughly +0.07, so **the conservative per-species toughness figure
+is ≈ +0.25 rather than +0.33**, and a reader who wants a single number for "how well does
+MaSp sequence rank a *species*" should take +0.25. The qualitative conclusions are unchanged:
+toughness is the one property that generalizes across held-out families, strain is a weaker
+second, strength and E are ≈ 0.
+
+### 7.2 Extending the benchmark does not improve it
+
+SSDB's API serves no sequences, but its About page publishes a bulk spidroin FASTA
+(`spider-silkome-database.v1.prot.fasta`), so the 121 measured-but-unsequenced individuals
+can be given **species-level** sequence pools with no transcriptome assembly whatsoever —
+joined on genus+species, which matches 189/189 of the packaged species. (The FASTA header's
+second field looks like an NCBI taxid but is an internal identifier: it intersects SSDB's own
+organism taxids in 1 of 1,522 and the packaged `ncbi` column in 0.) Each individual's
+packaged sequence set is identical to, or a strict subset of, its species pool — never a
+superset — so the FASTA is the species-level pool from which the per-individual data is
+drawn.
+
+`extended_benchmark.py` does this. MaSp pools alone cover 330 of the 391 measured
+individuals but only **18** families; falling back to a species' other spidroins where it has
+no MaSp record (the same fallback the main pipeline uses) reaches **372 individuals across
+all 27 measured families**. ESM-2 35M, family-held-out CV:
+
+| configuration | n | families | toughness | strain |
+|---|---|---|---|---|
+| per-individual sequences (as distributed) | 270 | 26 | +0.32; +0.33 | +0.24; +0.24 |
+| species pools, same rows | 270 | 26 | **+0.35; +0.32** | **+0.31; +0.29** |
+| species pools, one row per species | 224 | 26 | +0.28; +0.25 | +0.24; +0.21 |
+| species pools, extended | 372 | 27 | +0.18; +0.17 | +0.12; +0.09 |
+| species pools, extended, one row per species | 258 | 27 | +0.23; +0.20 | +0.23; +0.21 |
+
+Three readings:
+
+1. **The extension adds data but not reach.** It lifts the benchmark to 372 individuals / 258
+   species / 27 families, yet like-for-like (one row per species) toughness goes +0.28 →
+   +0.23 and strain +0.24 → +0.23 — slightly lower, with overlapping CIs, both still
+   family-wise significant. Only one family (Linyphiidae) is added, because a family can
+   enter a supervised benchmark only with *both* sequence and a measured label and SSDB has
+   measured dragline for exactly 27 families. **More individuals cannot fix a family-level
+   problem.**
+2. **Pooling a species' sequences beats using one individual's.** On identical rows, +0.32 →
+   +0.35 (toughness) and +0.24 → +0.31 (strain). Averaging across all of a species' MaSp
+   records denoises the input, the same direction as the pooling comparison in §8.
+3. **The label side, not the sequence side, is the binding constraint.** SSDB holds organism
+   records for 76 families but measured silk for 27: **49 families have sequence records and
+   no measured dragline at all**. Enlarging this benchmark is a fiber-tensile-testing problem,
+   not a bioinformatics one.
 
 ---
 
@@ -491,21 +576,37 @@ for that retest.
 
 **Limitations.**
 - **Power.** 26 families ≈ 26 effective units under family-CV; CIs are ≈ ±0.12. Effects
-  below ~0.1 are not resolvable. More families is the single highest-leverage improvement,
-  and the only route to them is assembling transcriptomes from SSDB's SRA/TSA links for the
-  ~120 measured-but-unsequenced individuals (a separate, heavy pipeline).
+  below ~0.1 are not resolvable. More families is the single highest-leverage improvement —
+  but, contrary to what we assumed in an earlier draft, sequencing is *not* the route to
+  them. SSDB has measured dragline for exactly 27 families, so recovering sequence for every
+  measured-but-unsequenced individual adds one family (§7.2); meanwhile 49 families have
+  sequence records and no measured silk. The constraint is fiber tensile testing.
+- **Repeated species inflate the headline.** Labels are species means while rows are
+  individuals, so 34 species appear more than once. Scoring one individual per species costs
+  ≈ 0.07 ρ (toughness +0.32 → +0.24; §7.1). Both are reported; the per-species figure is the
+  conservative one.
+- **Terminal domains, not whole spidroins.** The sequences are spidroin N- and C-terminal
+  domains with flanking repeat (§2.1). Since terminal domains are standard spidroin phylogeny
+  markers, part of why the signal is between-clade may be that the *input itself* is a clade
+  marker. A benchmark built on full-length repetitive cores could behave differently, and we
+  cannot test that here.
 - **Partial transcripts.** Sequence counts and lengths reflect sequencing depth; we control
   for n_seqs but cannot fully remove assembly artifacts.
 - **Two models, one reward.** We tested GPT-5.5 by prompting (four conditions, two samples
   for the key ones) and Qwen2.5-7B by GRPO training under a single, absolute-error reward.
-  A different base model, a rank-based reward, SFT or a longer schedule could differ; this is
-  evidence about one prompted frontier model and one trained open model, not a universal claim.
+  A different base model, SFT or a longer schedule could differ; this is evidence about one
+  prompted frontier model and one trained open model, not a universal claim. One variant we
+  can rule out analytically rather than leave open: a *rank-based* reward would change
+  nothing, because a GRPO group is N completions of one prompt sharing one target and the
+  advantage is standardized within that group, so any monotone transform of a reward in
+  |pred − target| — a rank transform included — preserves the advantage ordering exactly.
 - **MaSp only; dragline only.** Other spidroins and silk types are not modeled.
 - **Training was run once, at one scale.** The GRPO result (§8-grpo) is a single 5-fold run
   at 2 epochs on a 7B model with LoRA. Its diagnostics argue base-model capability, not reward
-  design, is the limiting factor (untrained 7B +0.10, untrained 14B +0.07 in context, both CIs
-  spanning zero, and the trained student below its own base) — but open models above 14B, SFT
-  warm-starting, and non-LoRA full fine-tuning remain untested.
+  design, is the limiting factor: untrained open bases score +0.10 (7B), +0.07 (14B) and
+  +0.10 (32B) in context, every CI spanning zero, so the scale curve is flat over a 4.5×
+  parameter range, and the trained student lands below its own untrained base. SFT
+  warm-starting and non-LoRA full fine-tuning remain untested.
 
 **Suggested framing for a paper.** A shortcut-controlled benchmark for sequence→fiber-mechanics
 prediction, with (i) explicit phylogenetic shortcut controls, (ii) a measurement-noise and
@@ -530,6 +631,17 @@ python3 benchmark_ceiling.py --ssdb <ssdb.json> --data-path silkome-full-idv-gro
 # Regressor benchmark (family CV, species-mean labels, with ESM embeddings)
 python3 species_model.py --data-path silkome-species-labels.parquet --cv family \
   --embeddings <esm_masp_*.npz> --permutations 300
+
+# Coverage scoping: how many families could more sequencing add? (answer: one)
+python3 ssdb_coverage.py --fetch --data-path silkome-species-labels.parquet
+
+# Extended benchmark from SSDB's public FASTA (section 7.2). No API key needed;
+# the FASTA is linked from https://spider-silkome.org/about
+python3 extended_benchmark.py --fasta spider-silkome-database.v1.prot.fasta \
+  --ssdb <ssdb_mechanical_properties.json> --data-path silkome-species-labels.parquet \
+  --embeddings <esm_ext_all_*.npz> --cv family --subset all --pool species
+#   --subset hf --pool individual   reproduces the published per-individual control
+#   --dedup                         one row per species (section 7.1)
 
 # LLM traces (needs OPENAI_API_KEY) and scoring against the benchmark
 python3 species_trace_generation.py --run                       # 270 x 4 conditions
