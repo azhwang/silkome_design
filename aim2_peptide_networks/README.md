@@ -484,6 +484,113 @@ The 16 absolute pressure tokens across 75 papers (8 `Pa`, 7 `kPa`, 1 `mPa`)
 also calibrate what full-text mining could yield: even with perfect condition
 joining, a few hundred records implies a corpus of order a thousand papers.
 
+## The first real modulus data (`simpson2025_moduli.py`)
+
+**Simpson et al., "Predicting the Mechanical Properties of Supramolecular
+Gels", Adv. Mater. 37, 2415031 (2025)** — the proposal's reference 18 — was
+recorded above as a dead end. That was wrong, and the correction generalises.
+The paper is behind Wiley and its PMC copy CAPTCHAs automated clients, but it
+is **CC-BY**, and Europe PMC mirrors open-access supplementary files on a host
+the session can reach:
+
+```
+https://www.ebi.ac.uk/europepmc/webservices/rest/PMC11854865/supplementaryFiles
+```
+
+**"The publisher blocks us" is not "the data is unreachable."** For anything
+CC-BY, check the open-access mirrors before recording a dead end.
+
+Table S1 is the corpus this aim has been missing: G′ and G″ in **log₁₀(Pa)**
+for 35 gelators at 2.5, 5 and 10 mg/mL, 96 measurements.
+
+### Finding 13 — the sequence is not the variable; the cap is
+
+Three of the 35 compounds are not peptides at all — a stilbene bolaamphiphile
+with a phenylalanine on each end, and two benzylidene-protected carbohydrates,
+one containing no amino acid whatsoever. They are excluded by name and reason
+(`EXCLUDED_COMPOUNDS`), leaving **87 measurements over 32 linear peptides**.
+
+Those 32 peptides carry only **21 distinct sequences**, because eight of them
+are `FF` with different N-terminal aromatic caps:
+
+```
+FF  x8   compounds 1, 2, 3, 14, 17, 25, 26, 32
+VG  x2   FV x2   IF x2   A x2
+```
+
+Their moduli are not close. At one concentration:
+
+| sequence | conc | G′ spread | |
+|---|---|---|---|
+| `VG` | 2.5 mg/mL | 1.25 log₁₀ | **18×** |
+| `FV` | 10 mg/mL | 1.02 log₁₀ | **10×** |
+| `FF` | 2.5 mg/mL | 0.93 log₁₀ | **9×** |
+
+Median within-sequence spread is 0.43 log₁₀ (3×), which is **17% of the whole
+corpus range** (2.47 log₁₀). That is a *measured* floor on the error of any
+sequence-only model here: it cannot tell these compounds apart, so it must
+predict one value where the measurements differ by up to 18×.
+
+### Finding 14 — grouped properly, 48 descriptors lose to concentration alone
+
+Out-of-fold ridge on the same 29 `bio_tools` descriptors plus log
+concentration and a cap one-hot, with **baselines scored out-of-fold on the
+same folds** (an in-sample baseline against an out-of-fold model is not a
+comparison):
+
+| folds | ridge ρ | ridge MAE | concentration-only ρ | conc-only MAE |
+|---|---|---|---|---|
+| row-level *(wrong)* | **0.709** | 0.311 | 0.554 | 0.340 |
+| by compound | 0.297 | 0.579 | **0.578** | **0.333** |
+| by identity cluster (13) | 0.252 | 0.739 | **0.595** | **0.339** |
+
+Two results, both important:
+
+- **Row-level folds inflate ρ by +0.41** (0.709 → 0.297). Third corpus, third
+  time: `peptideminer_phases` showed +0.357 AUC, and here it is +0.41 ρ on a
+  regression task. Three concentrations of one compound are repeated measures
+  on one molecule, and treating them as independent rows manufactures skill.
+- **Honestly grouped, the descriptor model loses to a single covariate.**
+  Concentration alone — one feature — beats 48 features on both ρ and MAE
+  under every correct grouping. This is the silk C.6 outcome on the one
+  corpus that actually carries a modulus.
+
+### Finding 15 — the cap carries signal that a one-hot cannot learn
+
+Finding 13 says the cap matters; adding it makes the model *worse*:
+
+```
+concentration only               rho +0.578   MAE 0.333
+sequence + concentration         rho +0.566   MAE 0.366
+sequence + concentration + cap   rho +0.297   MAE 0.579
+```
+
+Both are true, and the reason is cardinality: **17 distinct N-caps across 32
+compounds.** Hold out a compound and its cap usually appears in no training
+row, so that column is all-zero wherever it is fitted and the model gains one
+noise parameter per cap for nothing. Note also that sequence descriptors add
+essentially nothing over concentration alone (0.566 vs 0.578).
+
+This is a specific, actionable diagnosis rather than a dead end: the cap needs
+**chemical descriptors** — aromatic ring count, halogen substitution, logP,
+extended conjugation — not an identity one-hot. That is the obvious next
+experiment on this corpus.
+
+### What this corpus does and does not license
+
+It is 32 compounds of capped di/tripeptides, 21 sequences, 13 identity
+clusters. That is narrow and deep — much closer to the proposal's own stated
+fallback ("narrow to one peptide family with consistent measurement
+conditions, and state the reduced generality") than to a general
+sequence→modulus dataset. The modulus node of the chain now has real data
+attached; it does not yet have enough to claim a sequence→modulus capability.
+
+One thing it does cleanly: concentration here is a **legitimate covariate**,
+not the label proxy it was in Xu. The grid is fixed at 2.5/5/10 mg/mL for
+every gelator rather than escalated until gelation, so
+`protocol_escalation_report()`'s confound does not arise — and it cannot even
+be tested here, since every row is a gel and there is no negative class.
+
 ## What is deliberately *not* here
 
 - **No embedding baseline implementation.** It needs a model this repo does not
@@ -499,19 +606,19 @@ joining, a few hundred records implies a corpus of order a thousand papers.
 
 ## Next steps, in order
 
-1. **Get modulus data — now known to require full texts, not excerpts.**
-   `mechanics_extraction.py` establishes that excerpt-level mining yields zero
-   usable records (Finding 10), because conditions and results sit in different
-   parts of a paper. The remaining routes, in rough order of cost: (a) reach
-   Simpson 2025 / Montazeri / Leeds 10.5518/975 through a network path this
-   session does not have, or ask the authors; (b) request
-   `lamm-mit/PeptideModulus` from the Buehler group, since arXiv:2505.08850
-   cites a repository that was never made public; (c) run full-text extraction
-   over open-access rheology papers, reusing this module's extractor and its
-   four attachability requirements, which are the part that transfers. Then run
-   `heterogeneity_report()` for the go / marginal / no-go verdict. If marginal,
-   the proposal's first alternative (narrow to one peptide family with
-   consistent measurement conditions, and state the reduced generality) applies.
+1. **Add chemical cap descriptors to the Simpson corpus** (Finding 15). The
+   cap demonstrably carries signal that an identity one-hot cannot learn at 17
+   caps over 32 compounds. Ring count, halogen substitution, logP and
+   conjugation are the obvious features, and this is the cheapest experiment
+   with a real chance of beating the concentration-only baseline.
+2. **Get more modulus data.** Simpson 2025 is in hand but is 32 compounds /
+   21 sequences / 13 clusters — narrow and deep. Excerpt-level mining is ruled
+   out (Finding 10); full-text extraction reusing `mechanics_extraction`'s four
+   attachability requirements is the transferable route. Still worth asking the
+   Buehler group directly for `lamm-mit/PeptideModulus` (arXiv:2505.08850 cites
+   a repo that was never made public), and Montazeri / Leeds 10.5518/975 remain
+   on blocked hosts. Apply the Europe PMC lesson first: for any CC-BY paper,
+   try the open-access mirrors before recording a dead end.
 2. **Fix the identity threshold and freeze the split** before any modelling,
    recording the cluster count — not the peptide count — as the effective
    sample size.

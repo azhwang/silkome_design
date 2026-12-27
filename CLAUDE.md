@@ -120,20 +120,24 @@ Full roadmap (5 stages):
   Also: `protocol_escalation_report()` reports precision 0.272 here and
   does NOT flag concentration, versus 1.000 on Xu - it separates a genuine
   experimental variable from a label proxy without being told which is which.
-  **STILL NO MODULUS DATA ANYWHERE, and excerpt mining will not supply
-  it** (see `mechanics_extraction.py` and the paragraph below). Three
-  experimental/simulated corpora now cover the chain's gelation and
-  morphology nodes; none carries a mechanical property. Specific dead
-  ends, so they are not re-chased:
-  Simpson et al. 2025 (doi 10.1002/adma.202415031, the proposal's ref 18,
-  the most on-point paper) is open access on PMC but PMC CAPTCHAs automated
-  requests and Wiley is off the allowlist; the Buehler group's
+  **MODULUS DATA IS NOW IN HAND (Simpson 2025) - see the block at the end
+  of this Aim 2 section.** The dead ends below are kept because they are
+  still dead, with ONE correction: Simpson 2025 was reachable all along via
+  Europe PMC. Excerpt-level mining remains ruled out
+  (`mechanics_extraction.py`). Specific dead ends, so they are not
+  re-chased:
+  Simpson et al. 2025 (doi 10.1002/adma.202415031, the proposal's ref 18)
+  is RESOLVED - see the Simpson block below; Wiley and PMC do block us, but
+  the paper is CC-BY and Europe PMC mirrors its supplementary files on an
+  allowlisted host, which is the general lesson: "the publisher blocks us"
+  is not "the data is unreachable"; the Buehler group's
   arXiv:2505.08850 computes Young's modulus for all 400 dipeptides and all
   8,000 tripeptides but its cited repo `lamm-mit/PeptideModulus` 404s on
   every branch (re-checked via `add_repo` on 2026-12-18: still not found,
   so it was never made public - ask the authors rather than re-probing); Leeds 10.5518/975 and Montazeri et al. are on blocked
   hosts; Zenodo/figshare searches return only single-system studies.
-  Getting modulus data is now the binding constraint on Aim 2.
+  Getting MORE modulus data (beyond Simpson's 32 compounds) is the
+  remaining constraint on Aim 2.
   Checked and ruled out: Zenodo record 14791268 is the *PeptideMiner*
   paper, not the modulus one - its `phase_data_clean.csv` is MD5-identical
   (3c02db78...) to the copy already in `data/`, and Zenodo carries no
@@ -179,6 +183,64 @@ Full roadmap (5 stages):
   Flattened superscripts are refused, not parsed: "10^3-10^6 Pa" OCRs to
   "103-106 Pa", which reads as a plausible range and is wrong by four
   orders of magnitude.
+  **A FOURTH CORPUS, AND THE FIRST WITH A MODULUS: Simpson et al. 2025.**
+  `simpson2025_moduli.py` loads Table S1 of Adv. Mater. 37, 2415031 (2025)
+  (doi 10.1002/adma.202415031, PMC11854865): G' and G'' as **log10(Pa)** for
+  35 gelators at 2.5/5/10 mg/mL, 96 measurements. Fetched from
+  `www.ebi.ac.uk/europepmc/.../PMC11854865/supplementaryFiles` (CC-BY), NOT
+  from Wiley or PMC. The SI is a .docx; `offline/extract_simpson_tables.py`
+  pulls the tables out with the stdlib.
+  **Structure assignment.** Table S1 gives SMILES, not sequences, while this
+  directory is sequence-keyed. `VERIFIED_STRUCTURES` is a checked-in table
+  derived ONCE offline with RDKit (`offline/derive_simpson_structures.py`,
+  kept out of the regression loop; the module itself stays dependency-free
+  apart from numpy). Method: walk the backbone, cut each side chain at its
+  alpha carbon, match against reference amino acids cut by the SAME code,
+  and require every heavy atom to be accounted for exactly once - which is
+  how 3 non-peptides surfaced (compound 6 is a stilbene bolaamphiphile with
+  one Phe per end; 34 and 35 are benzylidene-protected carbohydrates, 34
+  with no amino acid at all). They are excluded by name AND reason, leaving
+  87 measurements over 32 linear peptides.
+  **The bug that nearly poisoned the corpus.** A bare side-chain fragment
+  loses its attachment point, so valine's isopropyl and proline's propyl
+  both canonicalise to "CCC". Every V was silently relabelled P
+  (`2NapVVV` -> `2NapPPP`). Nothing in the aggregate looked wrong: 32/35
+  decomposed cleanly with all atoms accounted for either way. It was caught
+  only by comparing against the 8 compound names the SI's synthesis section
+  happens to give. Including the alpha carbon and backbone N in the fragment
+  fixes it; `verify_against_si_names()` runs that comparison in the
+  self-check, and an assert fails if any proline reappears. If you touch the
+  extraction, re-run that check - C.6 again, third time.
+  **Finding 13: the sequence is not the variable, the cap is.** The 32
+  peptides carry only 21 distinct sequences, because 8 are `FF` with
+  different N-caps. Their moduli differ by up to 9x at one concentration
+  (`VG` 18x, `FV` 10x). Median within-sequence G' spread is 0.43 log10 (3x)
+  = **17% of the entire corpus range**, which is a measured error floor for
+  any sequence-only model here.
+  **Finding 14: grouped properly, 48 descriptors lose to concentration
+  alone.** Out-of-fold ridge, baselines scored out-of-fold on the SAME folds
+  (an in-sample baseline against an out-of-fold model is not a comparison -
+  and here the unfairness ran against the model, the direction that HIDES a
+  failure): row-level folds rho 0.709, by compound 0.297, by identity
+  cluster (13 clusters) 0.252, against concentration-only 0.554 / 0.578 /
+  0.595 and better MAE on every correct grouping. So (a) row-level folds
+  inflate rho by **+0.41**, the third corpus to show this after
+  peptideminer's +0.357 AUC, because 3 concentrations of one compound are
+  repeated measures; and (b) **one feature beats 48** under every honest
+  grouping. The silk C.6 outcome, on the one corpus that has a modulus.
+  **Finding 15: the cap carries signal a one-hot cannot learn.** Adding the
+  cap makes it worse (rho 0.566 -> 0.297), because there are 17 distinct
+  N-caps across 32 compounds: a held-out compound's cap is usually in no
+  training row, so the column is all-zero where it is fitted. The cap needs
+  CHEMICAL descriptors (ring count, halogen, logP, conjugation), not an
+  identity one-hot. That is the cheapest next experiment with a real chance
+  of beating the concentration baseline.
+  **What it licenses.** 32 compounds / 21 sequences / 13 clusters is narrow
+  and deep - close to the proposal's own fallback ("narrow to one peptide
+  family, state the reduced generality"), not a general sequence->modulus
+  dataset. Concentration here IS a legitimate covariate (fixed 2.5/5/10 grid,
+  not escalated as in Xu), and the escalation confound cannot even be tested
+  because every row is a gel - there is no negative class.
 - **No training has been run.** No SFT, ORPO, or GRPO training has been
   executed. Everything above is data/reward pipeline scaffolding.
 
@@ -189,22 +251,20 @@ which the original pipeline in this repo serves). The agent/tooling layer
 (`bio_tools.py`, `grounding_checker.py`, `trace_generation.py`) is shared
 across Aims 2 and 3 — extend it in place rather than forking it per aim.
 
-**Immediate next step (Aim 2):** get modulus data, which
-`mechanics_extraction.py` has now shown cannot come from excerpt-level
-mining. Remaining routes in rough order of cost: (a) reach Simpson 2025,
-Montazeri, or Leeds 10.5518/975 through a network path this session lacks,
-or ask the authors; (b) request `lamm-mit/PeptideModulus` from the Buehler
-group - arXiv:2505.08850 cites a repo that was never made public; (c) run
-full-text extraction over open-access rheology papers, reusing
-`mechanics_extraction.py`'s extractor and its four attachability
-requirements, which are the part that transfers. Then run
-`heterogeneity_report()` for the go/marginal/no-go verdict on the aim's own
-stated top risk. The AP work covers link 2 only and does not substitute for
-it. Network note, corrected by use: Springer supplementary
-(`static-content.springer.com`) and `zenodo.org` ARE reachable from this
-session (both were fetched successfully); PMC (`pmc.ncbi.nlm.nih.gov`)
-serves a CAPTCHA to automated requests, and the Wiley and Leeds hosts are
-off-allowlist.
+**Immediate next step (Aim 2):** add **chemical cap descriptors** to the
+Simpson corpus (Finding 15). The cap demonstrably carries signal that an
+identity one-hot cannot learn at 17 caps over 32 compounds, and this is the
+cheapest experiment with a real chance of beating the concentration-only
+baseline that currently wins. After that, get MORE modulus data: Simpson is
+only 32 compounds / 21 sequences / 13 clusters. Excerpt mining is ruled out
+(`mechanics_extraction.py`); full-text extraction reusing its four
+attachability requirements is the transferable route. Still worth asking the
+Buehler group directly for `lamm-mit/PeptideModulus`. Apply the Europe PMC
+lesson first: for any CC-BY paper, try the open-access mirrors
+(`www.ebi.ac.uk/europepmc/...`, `europepmc.org`) before recording a dead end.
+Network note, corrected by use: `static-content.springer.com`, `zenodo.org`
+and `www.ebi.ac.uk` ARE reachable; PMC (`pmc.ncbi.nlm.nih.gov`) CAPTCHAs
+automated requests, and the Wiley and Leeds hosts are off-allowlist.
 
 **Immediate next step (Aim 3 / silk pipeline):** before scaling `orpo_trace_pool.py` further, make
 the traces predictive and fix the correctness label (see the baseline check
@@ -243,9 +303,12 @@ done
 # current directory.
 cd aim2_peptide_networks
 for f in dataset_schema identity_holdout baselines ap_dataset ap_model \
-         xu2023_gelation peptideminer_phases mechanics_extraction; do
+         xu2023_gelation peptideminer_phases mechanics_extraction \
+         simpson2025_moduli; do
   python3 -I $f.py
 done
+# aim2_peptide_networks/offline/ is deliberately NOT in this loop: those
+# scripts need RDKit and are run once by hand. See that directory's README.
 
 # Test the pilot batch driver without a dataset file or API key
 python3 pilot_batch_driver.py --use-mock
