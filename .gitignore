@@ -31,3 +31,4 @@ data/*.csv
 data/*.xlsx
 data/*.jsonl
 data/peptideminer_excerpts/
+data/*.docx
