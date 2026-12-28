@@ -701,6 +701,81 @@ within-sequence spread. Comparing that axis against the observed 0.43 silently
 compares a noise-inflated quantity against a clean one. The effect-size axis is
 on the same scale as the decomposition, and is the one to read.
 
+### Finding 18 — stacking-interface features resolve every cap, and still fail
+
+Finding 16 named a specific limitation: all 17 caps collapsed to 12
+whole-molecule descriptor vectors, and every collapse was a set of positional
+isomers. `STACKING_DESCRIPTORS` removes that limitation. Eleven descriptors
+(one more is dropped, below) defined **relative to the attachment point**,
+which is what a stacking interface has and a whole-molecule count does not:
+α-vs-β attachment, topological and in-plane angular position of the nearest
+substituent, its radial distance, the conjugated surface's atom count, in-plane
+long axis and out-of-plane RMS, tether length and rotatable bonds, and the
+Gasteiger charge at the anchor. Computed once offline with RDKit from a single
+seeded ETKDG conformer — adequate because every geometric quantity used is a
+property of a rigid aromatic surface, while the flexible tether is described
+topologically instead.
+
+**All 17 caps are now distinct** (`stacking_descriptor_collapse`), up from 12.
+The resolution objection is gone.
+
+Two bugs were found and fixed *before* any model saw these, both sitting in
+exactly the regiochemistry the features exist to capture:
+
+- **Fmoc read as a benzene-sized face.** Fluorene's two benzene rings share no
+  atoms — they are a biaryl bridged by an sp³ carbon — so a fused-only merge
+  found a single ring and reported `long_axis 2.84 Å`. The surface must merge
+  rings joined by a direct ring-to-ring bond too, which gives 12 atoms and
+  6.89 Å. Fmoc is the archetypal gelator cap here, so this would have
+  mis-described the most important entry. `stack_planarity_rms` now reports
+  planarity (0.01 Å) rather than assuming it.
+- **1-Nap and 2-Nap were identical.** Neither carries a substituent, so the
+  entire substituent block is zero for both — yet α-vs-β attachment is the
+  library's most-varied regiochemical choice, and compounds 3 and 25 are
+  exactly that pair at the same sequence. `stack_anchor_alpha` makes it
+  explicit.
+
+`stack_peri` is **constant** across all 17 caps and is dropped by
+`constant_stacking_descriptors`. No cap in this corpus has a peri substituent,
+so the steric-crowding hypothesis is *untested here*, not refuted.
+
+Results, 12 fold seeds, folds by compound, nested alpha:
+
+| feature set | ρ | MAE | beats baseline MAE |
+|---|---|---|---|
+| **concentration only** | **+0.562 ± 0.020** | **0.338 ± 0.006** | *baseline* |
+| conc + stacking | +0.553 ± 0.039 | 0.378 ± 0.018 | 0/12 |
+| sequence + conc + stacking | +0.461 ± 0.101 | 0.417 ± 0.040 | 0/12 |
+| conc + stacking + cap descriptors | +0.511 ± 0.048 | 0.402 ± 0.020 | 0/12 |
+| stacking only (no conc) | −0.200 ± 0.075 | 0.468 ± 0.007 | 0/12 |
+
+And the power check was re-run on this block rather than assumed to inherit
+Finding 17's: 11 features detect an effect of the actual size (sd 0.299) in
+**12/12 seeds** under the decomposed noise and 11/12 even under the pessimistic
+floor. The block is powered. It finds nothing.
+
+**So this is a second real negative, and a stronger one than Finding 16**,
+because the limitation Finding 16 identified has been removed and the answer
+did not move. Two independent cap representations — bulk chemistry and
+interface geometry — are each powered to find an effect of the size that is
+there, and each finds none, while Finding 13 shows the cap changing G′ by 9× to
+18× at fixed sequence and concentration.
+
+One caveat on the "no concentration" rows, which should not be over-read: a
+cap-only model predicts the same value for all three concentrations of a
+compound, so it cannot order rows within a compound at all. Its ρ is bounded
+below what a concentration-aware model can reach regardless of merit, which is
+part of why both `stacking only` (−0.200) and `cap descriptors only` (−0.210)
+land in the same place. The informative comparison is the MAE column against
+the baseline, not those two ρ values against each other.
+
+What this leaves: the cap effect is real, large, and not a function of any
+cheap descriptor of the cap *in isolation* — neither its bulk properties nor
+its interface geometry. The remaining candidates are genuinely more expensive:
+a property of the assembled stack rather than the monomer (co-facial overlap
+area from a packing calculation), or a learned embedding, which 32 compounds
+cannot fit. A third hand-built descriptor set is not the obvious next move.
+
 ### What this corpus does and does not license
 
 It is 32 compounds of capped di/tripeptides, 21 sequences, 13 identity
@@ -731,15 +806,16 @@ be tested here, since every row is a gel and there is no negative class.
 
 ## Next steps, in order
 
-1. **Done, and negative; the power check (Finding 17) confirms it is a real
-   negative.** Cap descriptors lose to concentration alone 0/12 seeds, and the
-   corpus *would* have detected an effect of the actual size (12/12). So the
-   sample size is not the constraint for this question and the next feature set
-   is a legitimate thing to build: one encoding the *stacking interface* rather
-   than bulk whole-molecule properties. Note the two data arguments are now
-   distinct — more Simpson-like data will not fix the cap features, but more
-   data is still needed for *generality*, since 32 compounds over 21 sequences
-   remains narrow.
+1. **Both feature experiments are done and both are real negatives**
+   (Findings 16 and 18, each with its own power check). Bulk cap chemistry and
+   stacking-interface geometry each resolve the caps, are each powered to find
+   an effect of the size that is present, and each find nothing. A third
+   hand-built descriptor set is **not** indicated; the remaining candidates
+   (co-facial overlap from a packing calculation, or a learned embedding that
+   32 compounds cannot fit) are materially more expensive. Note the two data
+   arguments stay distinct: more Simpson-like data will not fix cap features,
+   but more data *is* needed for generality, since 32 compounds over 21
+   sequences remains narrow.
 2. **Get more modulus data.** Simpson 2025 is in hand but is 32 compounds /
    21 sequences / 13 clusters — narrow and deep. Excerpt-level mining is ruled
    out (Finding 10); full-text extraction reusing `mechanics_extraction`'s four

@@ -543,6 +543,70 @@ def cap_isomer_spread(
     return sorted(out, key=lambda t: -t[2])
 
 
+#: Stacking-interface descriptors per cap, computed once offline with RDKit
+#: (`offline/derive_stacking_descriptors.py`) and checked in.
+#:
+#: Finding 16 ruled out cheap whole-molecule chemistry, and Finding 17 showed
+#: the corpus is large enough that this was a real failure. The diagnostic
+#: detail was that all 17 caps collapsed to 12 whole-molecule vectors, and
+#: every collapse was a set of positional isomers -- so these descriptors are
+#: defined relative to the ATTACHMENT POINT, which is what a stacking
+#: interface has and a whole-molecule count does not. All 17 caps are
+#: distinct here (`stacking_descriptor_collapse()` verifies it).
+#:
+#: Two bugs were fixed before any model saw these, both in exactly the
+#: regiochemistry they exist to capture: the aromatic surface must merge rings
+#: joined by a biaryl bond, not only fused rings (fluorene's two benzenes
+#: share no atoms, so Fmoc read as a benzene-sized face), and alpha vs beta
+#: attachment must be explicit (1-Nap and 2-Nap carry no substituent, so every
+#: substituent descriptor is zero for both and they were identical).
+STACKING_DESCRIPTORS = {
+    'CC(C)(C)OC=O': {'stack_anchor_alpha': 0.0, 'stack_anchor_charge': 0.0, 'stack_attach_subst_bonds': 0.0, 'stack_linker_bonds': 0.0, 'stack_linker_rotatable': 0.0, 'stack_long_axis_A': 0.0, 'stack_peri': 0.0, 'stack_planarity_rms': 0.0, 'stack_subst_angle_deg': 0.0, 'stack_subst_radial_A': 0.0, 'stack_subst_same_ring': 0.0, 'stack_surface_atoms': 0.0},
+    'COc1cc2ccccc2cc1OCC=O': {'stack_anchor_alpha': 0.0, 'stack_anchor_charge': 0.162, 'stack_attach_subst_bonds': 1.0, 'stack_linker_bonds': 3.0, 'stack_linker_rotatable': 3.0, 'stack_long_axis_A': 5.074, 'stack_peri': 0.0, 'stack_planarity_rms': 0.002, 'stack_subst_angle_deg': 35.6, 'stack_subst_radial_A': 3.9, 'stack_subst_same_ring': 1.0, 'stack_surface_atoms': 10.0},
+    'COc1ccc2cc(OCC=O)ccc2c1': {'stack_anchor_alpha': 0.0, 'stack_anchor_charge': 0.1201, 'stack_attach_subst_bonds': 5.0, 'stack_linker_bonds': 3.0, 'stack_linker_rotatable': 3.0, 'stack_long_axis_A': 5.084, 'stack_peri': 0.0, 'stack_planarity_rms': 0.0, 'stack_subst_angle_deg': 173.1, 'stack_subst_radial_A': 3.857, 'stack_subst_same_ring': 0.0, 'stack_surface_atoms': 10.0},
+    'COc1ccc2ccc(OCC=O)cc2c1': {'stack_anchor_alpha': 0.0, 'stack_anchor_charge': 0.1201, 'stack_attach_subst_bonds': 4.0, 'stack_linker_bonds': 3.0, 'stack_linker_rotatable': 3.0, 'stack_long_axis_A': 5.075, 'stack_peri': 0.0, 'stack_planarity_rms': 0.0, 'stack_subst_angle_deg': 141.1, 'stack_subst_radial_A': 3.854, 'stack_subst_same_ring': 0.0, 'stack_surface_atoms': 10.0},
+    'Cc1ccc(C=O)c2ccccc12': {'stack_anchor_alpha': 1.0, 'stack_anchor_charge': 0.0221, 'stack_attach_subst_bonds': 3.0, 'stack_linker_bonds': 1.0, 'stack_linker_rotatable': 1.0, 'stack_long_axis_A': 5.106, 'stack_peri': 0.0, 'stack_planarity_rms': 0.0, 'stack_subst_angle_deg': 114.2, 'stack_subst_radial_A': 3.187, 'stack_subst_same_ring': 1.0, 'stack_surface_atoms': 10.0},
+    'O=CCOc1cc(Cl)c2ccccc2c1': {'stack_anchor_alpha': 0.0, 'stack_anchor_charge': 0.1216, 'stack_attach_subst_bonds': 2.0, 'stack_linker_bonds': 3.0, 'stack_linker_rotatable': 3.0, 'stack_long_axis_A': 5.095, 'stack_peri': 0.0, 'stack_planarity_rms': 0.003, 'stack_subst_angle_deg': 82.5, 'stack_subst_radial_A': 3.41, 'stack_subst_same_ring': 1.0, 'stack_surface_atoms': 10.0},
+    'O=CCOc1cc2ccccc2oc1=O': {'stack_anchor_alpha': 0.0, 'stack_anchor_charge': 0.2058, 'stack_attach_subst_bonds': 1.0, 'stack_linker_bonds': 3.0, 'stack_linker_rotatable': 3.0, 'stack_long_axis_A': 5.061, 'stack_peri': 0.0, 'stack_planarity_rms': 0.002, 'stack_subst_angle_deg': 39.1, 'stack_subst_radial_A': 3.74, 'stack_subst_same_ring': 1.0, 'stack_surface_atoms': 10.0},
+    'O=CCOc1ccc(C(F)(F)F)cc1': {'stack_anchor_alpha': 0.0, 'stack_anchor_charge': 0.1195, 'stack_attach_subst_bonds': 3.0, 'stack_linker_bonds': 3.0, 'stack_linker_rotatable': 3.0, 'stack_long_axis_A': 2.821, 'stack_peri': 0.0, 'stack_planarity_rms': 0.003, 'stack_subst_angle_deg': 179.9, 'stack_subst_radial_A': 2.922, 'stack_subst_same_ring': 1.0, 'stack_surface_atoms': 6.0},
+    'O=CCOc1ccc(Cl)c2ccccc12': {'stack_anchor_alpha': 1.0, 'stack_anchor_charge': 0.1274, 'stack_attach_subst_bonds': 3.0, 'stack_linker_bonds': 3.0, 'stack_linker_rotatable': 3.0, 'stack_long_axis_A': 5.101, 'stack_peri': 0.0, 'stack_planarity_rms': 0.013, 'stack_subst_angle_deg': 114.6, 'stack_subst_radial_A': 3.408, 'stack_subst_same_ring': 1.0, 'stack_surface_atoms': 10.0},
+    'O=CCOc1ccc2cc(Br)ccc2c1': {'stack_anchor_alpha': 0.0, 'stack_anchor_charge': 0.1201, 'stack_attach_subst_bonds': 5.0, 'stack_linker_bonds': 3.0, 'stack_linker_rotatable': 3.0, 'stack_long_axis_A': 5.065, 'stack_peri': 0.0, 'stack_planarity_rms': 0.006, 'stack_subst_angle_deg': 174.0, 'stack_subst_radial_A': 4.382, 'stack_subst_same_ring': 0.0, 'stack_surface_atoms': 10.0},
+    'O=CCOc1ccc2cc(C(=O)c3ccccc3)ccc2c1': {'stack_anchor_alpha': 0.0, 'stack_anchor_charge': 0.1201, 'stack_attach_subst_bonds': 5.0, 'stack_linker_bonds': 3.0, 'stack_linker_rotatable': 3.0, 'stack_long_axis_A': 5.077, 'stack_peri': 0.0, 'stack_planarity_rms': 0.005, 'stack_subst_angle_deg': 174.2, 'stack_subst_radial_A': 3.985, 'stack_subst_same_ring': 0.0, 'stack_surface_atoms': 10.0},
+    'O=CCOc1ccc2ccccc2c1': {'stack_anchor_alpha': 0.0, 'stack_anchor_charge': 0.1201, 'stack_attach_subst_bonds': 0.0, 'stack_linker_bonds': 3.0, 'stack_linker_rotatable': 3.0, 'stack_long_axis_A': 5.064, 'stack_peri': 0.0, 'stack_planarity_rms': 0.006, 'stack_subst_angle_deg': 0.0, 'stack_subst_radial_A': 0.0, 'stack_subst_same_ring': 0.0, 'stack_surface_atoms': 10.0},
+    'O=CCOc1ccc2ccccc2c1Br': {'stack_anchor_alpha': 0.0, 'stack_anchor_charge': 0.1343, 'stack_attach_subst_bonds': 1.0, 'stack_linker_bonds': 3.0, 'stack_linker_rotatable': 3.0, 'stack_long_axis_A': 5.085, 'stack_peri': 0.0, 'stack_planarity_rms': 0.007, 'stack_subst_angle_deg': 52.3, 'stack_subst_radial_A': 3.587, 'stack_subst_same_ring': 1.0, 'stack_surface_atoms': 10.0},
+    'O=CCOc1cccc2c1CCCC2': {'stack_anchor_alpha': 0.0, 'stack_anchor_charge': 0.1229, 'stack_attach_subst_bonds': 1.0, 'stack_linker_bonds': 3.0, 'stack_linker_rotatable': 3.0, 'stack_long_axis_A': 2.815, 'stack_peri': 0.0, 'stack_planarity_rms': 0.009, 'stack_subst_angle_deg': 59.8, 'stack_subst_radial_A': 2.923, 'stack_subst_same_ring': 1.0, 'stack_surface_atoms': 6.0},
+    'O=CCOc1cccc2ccccc12': {'stack_anchor_alpha': 1.0, 'stack_anchor_charge': 0.1273, 'stack_attach_subst_bonds': 0.0, 'stack_linker_bonds': 3.0, 'stack_linker_rotatable': 3.0, 'stack_long_axis_A': 5.077, 'stack_peri': 0.0, 'stack_planarity_rms': 0.001, 'stack_subst_angle_deg': 0.0, 'stack_subst_radial_A': 0.0, 'stack_subst_same_ring': 0.0, 'stack_surface_atoms': 10.0},
+    'O=CCn1c2ccccc2c2ccccc21': {'stack_anchor_alpha': 1.0, 'stack_anchor_charge': -0.3332, 'stack_attach_subst_bonds': 0.0, 'stack_linker_bonds': 2.0, 'stack_linker_rotatable': 2.0, 'stack_long_axis_A': 6.887, 'stack_peri': 0.0, 'stack_planarity_rms': 0.009, 'stack_subst_angle_deg': 0.0, 'stack_subst_radial_A': 0.0, 'stack_subst_same_ring': 0.0, 'stack_surface_atoms': 13.0},
+    'O=COCC1c2ccccc2-c2ccccc21': {'stack_anchor_alpha': 0.0, 'stack_anchor_charge': -0.0292, 'stack_attach_subst_bonds': 0.0, 'stack_linker_bonds': 4.0, 'stack_linker_rotatable': 3.0, 'stack_long_axis_A': 6.887, 'stack_peri': 0.0, 'stack_planarity_rms': 0.009, 'stack_subst_angle_deg': 0.0, 'stack_subst_radial_A': 0.0, 'stack_subst_same_ring': 0.0, 'stack_surface_atoms': 12.0},
+}
+
+
+def stacking_descriptor_collapse() -> Dict[Tuple[float, ...], List[str]]:
+    """Caps sharing a stacking-descriptor vector; the Finding 16 check again."""
+    groups: Dict[Tuple[float, ...], List[str]] = {}
+    for cap, descriptors in STACKING_DESCRIPTORS.items():
+        key = tuple(v for _, v in sorted(descriptors.items()))
+        groups.setdefault(key, []).append(cap)
+    return groups
+
+
+def constant_stacking_descriptors() -> List[str]:
+    """Descriptors with no variation across the caps in this corpus.
+
+    Worth reporting rather than silently carrying: a constant column cannot
+    contribute, and naming it says which part of the hypothesis this library
+    cannot test at all. `stack_peri` is the case here -- no cap in the corpus
+    has a peri substituent, so the crowding idea is untested, not refuted.
+    """
+    keys = sorted(next(iter(STACKING_DESCRIPTORS.values())))
+    constant = []
+    for key in keys:
+        values = {d[key] for d in STACKING_DESCRIPTORS.values()}
+        if len(values) <= 1:
+            constant.append(key)
+    return constant
+
+
 # --------------------------------------------------------------------------
 # Features
 # --------------------------------------------------------------------------
@@ -552,6 +616,7 @@ def build_features(
     use_concentration: bool = True,
     use_cap: bool = True,
     use_cap_descriptors: bool = False,
+    use_stacking: bool = False,
     use_sequence: bool = True,
 ) -> Tuple[np.ndarray, List[str]]:
     """Descriptors for each measurement.
@@ -603,6 +668,19 @@ def build_features(
             values.extend(float(cap_row[k]) for k in cap_keys)
             if index == 0:
                 names.extend(cap_keys)
+        if use_stacking:
+            stack_row = STACKING_DESCRIPTORS.get(rec.ncap_smiles)
+            if stack_row is None:
+                raise StructureError(
+                    f"no stacking descriptors for {rec.ncap_smiles!r} (compound "
+                    f"{rec.compound}); re-run "
+                    f"offline/derive_stacking_descriptors.py"
+                )
+            drop = set(constant_stacking_descriptors())
+            stack_keys = [k for k in sorted(stack_row) if k not in drop]
+            values.extend(float(stack_row[k]) for k in stack_keys)
+            if index == 0:
+                names.extend(stack_keys)
         rows.append(values)
     return np.asarray(rows, dtype=float), names
 
@@ -808,6 +886,18 @@ def sequence_only_vs_with_cap(
         ("cap descriptors only (no conc)",
          dict(use_sequence=False, use_concentration=False, use_cap=False,
               use_cap_descriptors=True)),
+        ("conc + stacking",
+         dict(use_sequence=False, use_concentration=True, use_cap=False,
+              use_stacking=True)),
+        ("sequence + conc + stacking",
+         dict(use_sequence=True, use_concentration=True, use_cap=False,
+              use_stacking=True)),
+        ("conc + stacking + cap descriptors",
+         dict(use_sequence=False, use_concentration=True, use_cap=False,
+              use_cap_descriptors=True, use_stacking=True)),
+        ("stacking only (no conc)",
+         dict(use_sequence=False, use_concentration=False, use_cap=False,
+              use_stacking=True)),
     ):
         X, _ = build_features(records, **kwargs)
         raw, chosen = out_of_fold_ridge_nested(X, y, folds, by_compound)

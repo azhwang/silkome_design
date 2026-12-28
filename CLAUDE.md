@@ -305,6 +305,47 @@ Full roadmap (5 stages):
   at effect 0), so it cannot be compared against the observed 0.43 as a
   threshold - that was the first version's second mistake. Read the effect-size
   axis, which shares the decomposition's scale.
+  **Finding 18: stacking-interface features resolve every cap and STILL fail.**
+  `STACKING_DESCRIPTORS` (offline/derive_stacking_descriptors.py, checked in
+  like the others) gives 11 descriptors defined RELATIVE TO THE ATTACHMENT
+  POINT - alpha-vs-beta attachment, nearest substituent's bond distance and
+  in-plane angle, its radial distance, conjugated-surface atom count, in-plane
+  long axis, out-of-plane RMS, tether bonds and rotatable bonds, Gasteiger
+  charge at the anchor - from one seeded ETKDG conformer (fine: every geometric
+  term is a property of the rigid aromatic surface; the flexible tether is
+  described topologically). **All 17 caps are now distinct, up from 12**, so
+  Finding 16's resolution objection is REMOVED.
+  Two bugs fixed before any model saw them, both in exactly the regiochemistry
+  the features exist for: (a) **Fmoc read as a benzene-sized face** - fluorene's
+  two benzenes share no atoms (biaryl bridged by an sp3 C), so a fused-only
+  merge gave long_axis 2.84 A; merging rings joined by a direct ring-ring bond
+  gives 12 atoms / 6.89 A, and `stack_planarity_rms` now REPORTS planarity
+  (0.01) rather than assuming it. (b) **1-Nap and 2-Nap were identical** -
+  neither has a substituent so the whole substituent block is zero for both,
+  while alpha-vs-beta attachment is the library's most-varied regiochemical
+  choice (compounds 3 and 25, same sequence); `stack_anchor_alpha` fixes it.
+  `stack_peri` is CONSTANT across all 17 caps and is dropped by
+  `constant_stacking_descriptors()` - the steric-crowding idea is UNTESTED
+  here, not refuted.
+  Results (12 seeds, folds by compound, nested alpha; vs concentration-only
+  +0.562/0.338): conc+stacking +0.553+-0.039 / 0.378, **0/12**;
+  sequence+conc+stacking +0.461+-0.101 / 0.417, 0/12; conc+stacking+cap
+  descriptors +0.511+-0.048 / 0.402, 0/12; stacking only (no conc) -0.200 /
+  0.468, 0/12.
+  The power check was RE-RUN on this block (`power_check.FEATURE_BLOCKS`, now
+  block-agnostic) rather than assumed to inherit Finding 17's: 11 features
+  detect an effect of the actual size in **12/12** seeds (decomposed noise),
+  11/12 even under the pessimistic floor. Powered, and finds nothing.
+  **So this is a second REAL negative, stronger than Finding 16**: the named
+  limitation was removed and the answer did not move. Two independent cap
+  representations (bulk chemistry, interface geometry), both powered, both
+  empty, while Finding 13 shows the cap swinging G' 9-18x at fixed sequence and
+  concentration.
+  Caveat not to over-read: a cap-only model predicts identically for all 3
+  concentrations of a compound, so it CANNOT order rows within a compound and
+  its rho is bounded below regardless of merit - which is why `stacking only`
+  (-0.200) and `cap descriptors only` (-0.210) coincide. Compare the MAE column
+  against the baseline, not those two rhos against each other.
   **What it licenses.** 32 compounds / 21 sequences / 13 clusters is narrow
   and deep - close to the proposal's own fallback ("narrow to one peptide
   family, state the reduced generality"), not a general sequence->modulus
@@ -321,14 +362,16 @@ which the original pipeline in this repo serves). The agent/tooling layer
 (`bio_tools.py`, `grounding_checker.py`, `trace_generation.py`) is shared
 across Aims 2 and 3 — extend it in place rather than forking it per aim.
 
-**Immediate next step (Aim 2):** the cap-descriptor experiment is DONE and
-negative (Finding 16), and the POWER CHECK is DONE too (Finding 17): the corpus
-would have detected an effect of the actual size 12/12, so Finding 16 is a real
-negative and sample size is NOT the constraint for the cap question. The next
-feature set is therefore worth building - one encoding the stacking interface
-rather than bulk whole-molecule chemistry. Keep the two data arguments
-separate: more Simpson-like data will NOT fix the cap features, but more data
-IS still needed for generality. On that second front: Simpson is
+**Immediate next step (Aim 2):** BOTH cap-feature experiments are done and
+both are real negatives, each with its own power check (Findings 16/17 for bulk
+chemistry, Finding 18 for stacking geometry). Both resolve the caps, both are
+powered to find an effect of the size that is present, both find nothing. So do
+NOT build a third hand-built descriptor set: the remaining candidates
+(co-facial overlap from a packing calculation, or a learned embedding that 32
+compounds cannot fit) are materially more expensive, and the cheap-descriptor
+route is now closed by evidence rather than by guess. Keep the two data
+arguments separate: more Simpson-like data will NOT fix cap features, but more
+data IS still needed for generality. On that second front: Simpson is
 only 32 compounds / 21 sequences / 13 clusters. Excerpt mining is ruled out
 (`mechanics_extraction.py`); full-text extraction reusing its four
 attachability requirements is the transferable route. Still worth asking the

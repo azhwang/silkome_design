@@ -365,11 +365,32 @@ def run_power_check(
 # Applied to the Simpson corpus
 # --------------------------------------------------------------------------
 
-def simpson_power_check(n_seeds: int = 12) -> Dict[str, "PowerReport"]:
-    """Build the Simpson inputs and run both noise scenarios.
+#: Candidate cap feature blocks, as build_features keyword sets.
+FEATURE_BLOCKS: Dict[str, Dict[str, bool]] = {
+    "cap": dict(use_cap_descriptors=True),
+    "stacking": dict(use_stacking=True),
+}
 
-    Returns the "measurement" (ceiling) and "residual" (floor) reports.
+
+def simpson_power_check(
+    n_seeds: int = 12,
+    block: str = "cap",
+) -> Dict[str, "PowerReport"]:
+    """Build the Simpson inputs and run the noise scenarios for one block.
+
+    `block` selects which candidate cap representation is under test, so the
+    same check serves every feature set rather than being rewritten per
+    experiment. Each must be re-checked rather than assumed: a block with more
+    columns spends more degrees of freedom and need not inherit another
+    block's power.
+
+    Returns the "measurement" (ceiling), "residual" (floor) and "decomposed"
+    (the one to read) reports.
     """
+    if block not in FEATURE_BLOCKS:
+        raise PowerCheckError(
+            f"unknown feature block {block!r}; have {sorted(FEATURE_BLOCKS)}"
+        )
     from simpson2025_moduli import (
         CAP_DESCRIPTORS,
         build_features,
@@ -388,7 +409,7 @@ def simpson_power_check(n_seeds: int = 12) -> Dict[str, "PowerReport"]:
     )
     X_full, _ = build_features(
         records, use_sequence=False, use_concentration=True, use_cap=False,
-        use_cap_descriptors=True,
+        **FEATURE_BLOCKS[block],
     )
 
     # The injected signal is a linear combination of the real cap
@@ -401,9 +422,14 @@ def simpson_power_check(n_seeds: int = 12) -> Dict[str, "PowerReport"]:
     scale = standardised.std(axis=0)
     scale[scale == 0] = 1.0
     standardised = standardised / scale
-    weights = np.asarray(
-        [1.0, -1.0, 0.5, 1.0, -0.5, 0.0, 0.0, 0.5][: cap_block.shape[1]]
-    )
+    # Fixed weights, not redrawn per seed: the question is whether an effect
+    # of a given SIZE is findable, and redrawing the direction every seed would
+    # fold direction-luck into the answer. Derived from the column index so the
+    # pattern is reproducible at any block width.
+    weights = np.asarray([
+        (1.0 if i % 2 == 0 else -1.0) * (1.0 - 0.5 * ((i // 2) % 2))
+        for i in range(cap_block.shape[1])
+    ])
     cap_signal = standardised @ weights
     if cap_signal.std() > 0:
         cap_signal = cap_signal / cap_signal.std()
@@ -440,7 +466,8 @@ def simpson_power_check(n_seeds: int = 12) -> Dict[str, "PowerReport"]:
         group_keys=[(r.sequence, r.concentration_mg_ml) for r in records],
         measurement_errors=[r.log10_g_prime_err for r in records],
     )
-    print("-- variance decomposition")
+    print(f"-- variance decomposition  [block: {block}, "
+          f"{cap_block.shape[1]} features]")
     print(f"   V(unexplained by conc) {parts['v_total']:.4f}  "
           f"sd {parts['v_total'] ** 0.5:.3f}")
     print(f"   V(within seq & conc)   {parts['v_within']:.4f}  "
@@ -537,11 +564,18 @@ def main() -> None:
     print("\nSynthetic checks passed.")
     print()
     try:
-        reports = simpson_power_check()
+        all_reports = {
+            name: simpson_power_check(block=name) for name in FEATURE_BLOCKS
+        }
     except FileNotFoundError as exc:
         print(exc)
         print("\n(Skipping the real-data section.)")
         return
+    for name, reports in all_reports.items():
+        _report_block(name, reports)
+
+
+def _report_block(block: str, reports: Dict[str, PowerReport]) -> None:
     verdicts: Dict[str, Optional[bool]] = {}
     for scenario, report in reports.items():
         print(report.format())
@@ -555,7 +589,7 @@ def main() -> None:
             at[0].detection_rate >= report.detection_threshold if at else None
         )
     print("=" * 78)
-    print("BRACKET")
+    print(f"BRACKET  [block: {block}]")
     print("=" * 78)
     decomposed = reports.get("decomposed")
     if decomposed is not None and decomposed.true_effect is not None:
