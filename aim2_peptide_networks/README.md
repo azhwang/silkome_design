@@ -640,6 +640,67 @@ representation exists (local geometry at the stacking interface, explicit
 π-stacking geometry, a learned embedding) is open; whether *cheap
 whole-molecule chemistry* reaches it is now answered, and the answer is no.
 
+### Finding 17 — the corpus is not too small; the features really are wrong
+
+Finding 16 is a negative result, and a negative result only means something if
+the experiment could have come out positive. With 32 compounds in 13 identity
+clusters that is not obvious, so `power_check.py` settles it by construction:
+keep the real features, grouping, folds, nested alpha and 12-seed pairing, and
+replace only the labels with
+
+    y = base(concentration) + effect × cap_signal + noise
+
+where `cap_signal` is a linear combination of the *real* cap descriptors. The
+injected effect is by construction perfectly learnable from the features the
+model is handed. If the protocol cannot find an effect served to it in exactly
+the form it can use, it cannot find a real one of that size.
+
+**The first version of this check got the answer wrong, in the direction that
+would have excused Finding 16.** It set the noise to the residual scale of the
+concentration-only model (sd 0.423), reasoning that the synthetic problem
+should be no easier than the real one, and concluded the corpus was
+underpowered — i.e. that Finding 16 proved nothing and the fix was more data.
+That reasoning is invalid: the concentration-only residual is mostly
+*unexplained signal*, the sequence and cap effects, not measurement error.
+Injecting it as noise injects the very effect being detected. The tell was
+visible in its own output — at effect 0, noise alone induced a within-sequence
+spread of 0.53 log₁₀, **larger than the 0.43 actually observed.** A synthetic
+corpus noisier than the real one is not a conservative assumption.
+
+Simpson reports a per-measurement error (mean 0.068 log₁₀), which makes the
+variance separable. Inside a (sequence, concentration) group only the cap
+varies, so the within-group variance estimates V(cap) + V(measurement)
+directly:
+
+| component | variance | sd |
+|---|---|---|
+| unexplained by concentration | 0.1768 | 0.421 |
+| within sequence **and** concentration (29 dof) | 0.0968 | 0.311 |
+| measurement (reported errors) | 0.0075 | 0.087 |
+| **⇒ cap effect** | **0.0893** | **0.299** |
+| **⇒ sequence effect** | **0.0800** | **0.283** |
+
+Both models in the comparison lack sequence features, so sequence variation is
+genuine noise here while the cap effect is not. Correct injected noise is
+√(V_seq + V_meas) = **0.296**, and the effect to detect is **sd 0.299**.
+
+Result, at the actual effect size against the correct noise: **detected in
+12/12 seeds (100%), with a false-positive rate of 0/12 at effect 0.** Both
+bounds agree — the optimistic ceiling (instrument error only) and even the
+pessimistic floor that double-counts the effect as noise.
+
+**So the corpus is adequately powered for this question, and Finding 16 is a
+real negative.** The cap effect is large enough that this protocol would have
+found it had the descriptors captured it. They do not. More of this same data
+will not rescue them.
+
+One further trap worth naming, because the first version fell into it: the
+"induced spread" axis cannot be read as a detection threshold, because it has
+a noise floor — at effect 0 the noise alone produces 0.37 log₁₀ of
+within-sequence spread. Comparing that axis against the observed 0.43 silently
+compares a noise-inflated quantity against a clean one. The effect-size axis is
+on the same scale as the decomposition, and is the one to read.
+
 ### What this corpus does and does not license
 
 It is 32 compounds of capped di/tripeptides, 21 sequences, 13 identity
@@ -670,13 +731,15 @@ be tested here, since every row is a gel and there is no negative class.
 
 ## Next steps, in order
 
-1. **Done, and negative (Finding 16).** Cap descriptors beat the one-hot but
-   lose to concentration alone 0/12 seeds. Cheap whole-molecule chemistry does
-   not reach the cap effect that Finding 13 proves is there. The next
-   representation to try is one that encodes the *stacking interface* rather
-   than bulk properties; before building it, note that with 13 identity
-   clusters this corpus may simply be too small to resolve it, and a power
-   check is cheaper than another feature set.
+1. **Done, and negative; the power check (Finding 17) confirms it is a real
+   negative.** Cap descriptors lose to concentration alone 0/12 seeds, and the
+   corpus *would* have detected an effect of the actual size (12/12). So the
+   sample size is not the constraint for this question and the next feature set
+   is a legitimate thing to build: one encoding the *stacking interface* rather
+   than bulk whole-molecule properties. Note the two data arguments are now
+   distinct — more Simpson-like data will not fix the cap features, but more
+   data is still needed for *generality*, since 32 compounds over 21 sequences
+   remains narrow.
 2. **Get more modulus data.** Simpson 2025 is in hand but is 32 compounds /
    21 sequences / 13 clusters — narrow and deep. Excerpt-level mining is ruled
    out (Finding 10); full-text extraction reusing `mechanics_extraction`'s four

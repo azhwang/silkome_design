@@ -275,6 +275,36 @@ Full roadmap (5 stages):
   recovers any of it. Whether a better one exists (stacking-interface
   geometry, a learned embedding) is open; whether cheap whole-molecule
   chemistry reaches it is now answered - no.
+  **Finding 17: the corpus is NOT too small - the features really are wrong.**
+  `power_check.py` (new module, in the regression loop) injects a cap effect of
+  known size into synthetic labels and runs the IDENTICAL protocol (real
+  features, grouping, folds, nested alpha, 12 seeds), with the injected signal
+  built as a linear combination of the real cap descriptors so it is by
+  construction learnable from what the model is handed.
+  **Its first version got the answer wrong, in the direction that would have
+  excused Finding 16**: it used the concentration-only residual (sd 0.423) as
+  noise, which is mostly UNEXPLAINED SIGNAL (sequence + cap), not measurement
+  error - injecting the effect under test as noise. The tell was in its own
+  output: at effect 0, noise alone induced a within-sequence spread of 0.53
+  log10, LARGER than the 0.43 observed. A synthetic corpus noisier than the
+  real one is not conservative, it is invalid.
+  Simpson reports per-measurement errors (mean 0.068 log10), so
+  `variance_decomposition()` separates the components - inside a (sequence,
+  concentration) group only the cap varies, so within-group variance estimates
+  V(cap)+V(measurement) directly: V(unexplained by conc) 0.1768 (sd 0.421),
+  V(within seq&conc) 0.0968 (sd 0.311, 29 dof), V(measurement) 0.0075 (sd
+  0.087) => **V(cap) 0.0893 (sd 0.299)** and **V(sequence) 0.0800 (sd 0.283)**.
+  Both models in the comparison lack sequence features, so sequence variation
+  is genuine noise here and the cap effect is not: correct noise =
+  sqrt(V_seq+V_meas) = **0.296**, effect to detect = **sd 0.299**.
+  Result: **detected 12/12 seeds (100%), false positives 0/12 at effect 0**,
+  and all three scenarios agree (optimistic ceiling, decomposed, and even the
+  pessimistic floor). So the corpus IS adequately powered and **Finding 16 is a
+  REAL negative** - more of this same data will not rescue these features.
+  Trap worth keeping: the "induced spread" axis has a NOISE FLOOR (0.37 log10
+  at effect 0), so it cannot be compared against the observed 0.43 as a
+  threshold - that was the first version's second mistake. Read the effect-size
+  axis, which shares the decomposition's scale.
   **What it licenses.** 32 compounds / 21 sequences / 13 clusters is narrow
   and deep - close to the proposal's own fallback ("narrow to one peptide
   family, state the reduced generality"), not a general sequence->modulus
@@ -292,11 +322,13 @@ which the original pipeline in this repo serves). The agent/tooling layer
 across Aims 2 and 3 — extend it in place rather than forking it per aim.
 
 **Immediate next step (Aim 2):** the cap-descriptor experiment is DONE and
-negative (Finding 16) - cheap whole-molecule chemistry does not reach the cap
-effect, and nothing beats concentration alone on 0/12 seeds. Before building
-another feature set, run a POWER CHECK: with 13 identity clusters this corpus
-may be too small to resolve the effect at all, and that is cheaper to
-establish than another representation. Then get MORE modulus data: Simpson is
+negative (Finding 16), and the POWER CHECK is DONE too (Finding 17): the corpus
+would have detected an effect of the actual size 12/12, so Finding 16 is a real
+negative and sample size is NOT the constraint for the cap question. The next
+feature set is therefore worth building - one encoding the stacking interface
+rather than bulk whole-molecule chemistry. Keep the two data arguments
+separate: more Simpson-like data will NOT fix the cap features, but more data
+IS still needed for generality. On that second front: Simpson is
 only 32 compounds / 21 sequences / 13 clusters. Excerpt mining is ruled out
 (`mechanics_extraction.py`); full-text extraction reusing its four
 attachability requirements is the transferable route. Still worth asking the
@@ -345,7 +377,7 @@ done
 cd aim2_peptide_networks
 for f in dataset_schema identity_holdout baselines ap_dataset ap_model \
          xu2023_gelation peptideminer_phases mechanics_extraction \
-         simpson2025_moduli; do
+         simpson2025_moduli power_check; do
   python3 -I $f.py
 done
 # aim2_peptide_networks/offline/ is deliberately NOT in this loop: those
