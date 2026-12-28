@@ -571,10 +571,74 @@ row, so that column is all-zero wherever it is fitted and the model gains one
 noise parameter per cap for nothing. Note also that sequence descriptors add
 essentially nothing over concentration alone (0.566 vs 0.578).
 
-This is a specific, actionable diagnosis rather than a dead end: the cap needs
-**chemical descriptors** — aromatic ring count, halogen substitution, logP,
-extended conjugation — not an identity one-hot. That is the obvious next
-experiment on this corpus.
+This looked like a specific, actionable diagnosis: the cap needs **chemical
+descriptors** rather than an identity one-hot. That experiment has now been
+run. **Finding 16 below corrects this one** — the prescription was half
+right, and the half that was wrong was the half that mattered.
+
+### Finding 16 — cap descriptors beat the one-hot, and still lose to concentration
+
+`CAP_DESCRIPTORS` adds eight chemical descriptors per cap (aromatic rings,
+largest fused aromatic system, halogens, cLogP, TPSA, HBD, HBA, heavy atoms),
+computed once offline with RDKit and checked in like `VERIFIED_STRUCTURES`.
+
+Two methodological fixes were needed before the comparison meant anything,
+and each one changed the answer:
+
+**The ridge penalty had to be chosen inside the training folds.** At a fixed
+`alpha=1.0` the cap-descriptor model scored ρ 0.434; at `alpha=100` it scored
+0.569. Quoting either would have been picking a hyperparameter on the test
+set. `out_of_fold_ridge_nested` now selects alpha by an inner grouped split of
+each outer fold's training compounds only.
+
+**One fold seed is not enough on 32 compounds.** With nested alpha and seed 0,
+the cap one-hot and the cap descriptors scored ρ 0.499 and 0.496 —
+indistinguishable, suggesting Finding 15 was simply wrong. Over twelve seeds
+they separate cleanly. A conclusion from either single run would have been
+wrong, in opposite directions.
+
+Paired over 12 fold seeds, folds by compound, nested alpha:
+
+| feature set | ρ | MAE | beats baseline MAE |
+|---|---|---|---|
+| **concentration only** | **+0.562 ± 0.020** | **0.338 ± 0.006** | *baseline* |
+| sequence + conc | +0.561 ± 0.080 | 0.371 ± 0.035 | 0/12 |
+| sequence + conc + cap one-hot | +0.415 ± 0.076 | 0.438 ± 0.029 | 0/12 |
+| sequence + conc + cap descriptors | +0.501 ± 0.089 | 0.401 ± 0.029 | 0/12 |
+| conc + cap descriptors (no sequence) | +0.520 ± 0.048 | 0.411 ± 0.047 | 0/12 |
+| cap descriptors only (no conc) | **−0.210** ± 0.078 | 0.465 ± 0.005 | 0/12 |
+
+Four things follow:
+
+- **Finding 15's diagnosis holds.** Descriptors do beat the one-hot, by about
+  0.09 ρ and 0.04 MAE on average. Replacing a 17-level identity one-hot with
+  shared continuous features is the right move.
+- **Finding 15's prescription fails.** It does not achieve what it was for:
+  nothing beats concentration alone, on any seed, on MAE. **0/12, six times
+  over.**
+- **The cap carries no independent signal these descriptors can see.** Cap
+  descriptors with no concentration score ρ −0.210 — worse than useless. All
+  of the apparent cap signal in the richer models was concentration.
+- **Concentration is not just best, it is the most stable.** Its ρ varies by
+  ±0.020 across seeds against ±0.076–0.089 for every feature set containing
+  sequence or cap terms. Those are fitting noise; concentration is a real
+  effect.
+
+And the resolution limit is *not* the explanation. The 17 caps collapse to 12
+distinct descriptor vectors because whole-molecule descriptors cannot see
+regiochemistry, which this library deliberately varies — but compounds sharing
+both a sequence and a cap vector differ in G′ by a median of only 0.14 log₁₀
+(1.4×), against the 0.43 sequence-only floor. The collapse costs little. The
+features are not failing for want of resolution; they are failing because what
+they measure is not what sets the modulus.
+
+So the sharp statement, which is stronger than Finding 15's: Finding 13 proves
+the cap matters physically — 9× to 18× swings at fixed sequence and
+concentration — and **no cap representation tried here recovers any of it.**
+The signal is real and these features cannot reach it. Whether a better
+representation exists (local geometry at the stacking interface, explicit
+π-stacking geometry, a learned embedding) is open; whether *cheap
+whole-molecule chemistry* reaches it is now answered, and the answer is no.
 
 ### What this corpus does and does not license
 
@@ -606,11 +670,13 @@ be tested here, since every row is a gel and there is no negative class.
 
 ## Next steps, in order
 
-1. **Add chemical cap descriptors to the Simpson corpus** (Finding 15). The
-   cap demonstrably carries signal that an identity one-hot cannot learn at 17
-   caps over 32 compounds. Ring count, halogen substitution, logP and
-   conjugation are the obvious features, and this is the cheapest experiment
-   with a real chance of beating the concentration-only baseline.
+1. **Done, and negative (Finding 16).** Cap descriptors beat the one-hot but
+   lose to concentration alone 0/12 seeds. Cheap whole-molecule chemistry does
+   not reach the cap effect that Finding 13 proves is there. The next
+   representation to try is one that encodes the *stacking interface* rather
+   than bulk properties; before building it, note that with 13 identity
+   clusters this corpus may simply be too small to resolve it, and a power
+   check is cheaper than another feature set.
 2. **Get more modulus data.** Simpson 2025 is in hand but is 32 compounds /
    21 sequences / 13 clusters — narrow and deep. Excerpt-level mining is ruled
    out (Finding 10); full-text extraction reusing `mechanics_extraction`'s four

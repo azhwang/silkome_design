@@ -233,8 +233,48 @@ Full roadmap (5 stages):
   N-caps across 32 compounds: a held-out compound's cap is usually in no
   training row, so the column is all-zero where it is fitted. The cap needs
   CHEMICAL descriptors (ring count, halogen, logP, conjugation), not an
-  identity one-hot. That is the cheapest next experiment with a real chance
-  of beating the concentration baseline.
+  identity one-hot. **Finding 16 ran that experiment and corrects this one.**
+  **Finding 16: cap descriptors beat the one-hot and STILL lose to
+  concentration alone.** `CAP_DESCRIPTORS` adds 8 chemical descriptors per cap
+  (aromatic rings, largest fused aromatic system, halogens, cLogP, TPSA, HBD,
+  HBA, heavy atoms), computed once offline with RDKit
+  (`offline/derive_cap_descriptors.py`) and checked in like
+  `VERIFIED_STRUCTURES`. Two methodology fixes were needed first, and EACH
+  CHANGED THE ANSWER - read this before trusting any number from this corpus:
+  (a) the ridge penalty must be chosen inside the training folds. At fixed
+  alpha=1 the cap-descriptor model scores rho 0.434; at alpha=100, 0.569.
+  Quoting either is selecting a hyperparameter on the test set.
+  `out_of_fold_ridge_nested()` now picks alpha by an inner grouped split of
+  each outer fold's TRAINING compounds only. (b) one fold seed is not enough
+  on 32 compounds. With nested alpha and seed 0 the cap one-hot and cap
+  descriptors scored 0.499 vs 0.496 - indistinguishable, implying Finding 15
+  was simply wrong; over 12 seeds they separate to 0.415 vs 0.501. Either
+  single run gives a wrong conclusion, in OPPOSITE directions. Hence
+  `cap_representation_report()` is paired over 12 seeds, not one.
+  Results (12 seeds, folds by compound, nested alpha; rho, MAE, MAE wins vs
+  concentration-only): concentration only +0.562+-0.020 / 0.338+-0.006
+  (baseline); sequence+conc +0.561+-0.080 / 0.371, 0/12; +cap one-hot
+  +0.415+-0.076 / 0.438, 0/12; +cap descriptors +0.501+-0.089 / 0.401, 0/12;
+  conc+cap descriptors +0.520+-0.048 / 0.411, 0/12; cap descriptors with NO
+  concentration **-0.210**+-0.078 / 0.465, 0/12.
+  So: Finding 15's diagnosis HOLDS (descriptors beat the one-hot by ~0.09 rho)
+  but its prescription FAILS (nothing beats concentration alone, 0/12 on every
+  feature set). The cap carries no independent signal these descriptors can
+  see - rho -0.210 without concentration means all the apparent cap signal was
+  concentration. Concentration is also the most STABLE (rho sd 0.020 vs
+  0.076-0.089), i.e. the others are fitting noise.
+  The resolution limit is NOT the explanation: 17 caps collapse to 12 distinct
+  descriptor vectors (whole-molecule descriptors cannot see regiochemistry,
+  which this library varies), but compounds sharing both a sequence and a cap
+  vector differ in G' by a median of only 0.14 log10 (1.4x) against the 0.43
+  sequence-only floor. `cap_descriptor_collapse()` and `cap_isomer_spread()`
+  report this. The features fail because what they measure is not what sets
+  the modulus, not for want of resolution.
+  Sharp statement: Finding 13 proves the cap matters physically (9-18x swings
+  at fixed sequence and concentration) and NO cap representation tried here
+  recovers any of it. Whether a better one exists (stacking-interface
+  geometry, a learned embedding) is open; whether cheap whole-molecule
+  chemistry reaches it is now answered - no.
   **What it licenses.** 32 compounds / 21 sequences / 13 clusters is narrow
   and deep - close to the proposal's own fallback ("narrow to one peptide
   family, state the reduced generality"), not a general sequence->modulus
@@ -251,11 +291,12 @@ which the original pipeline in this repo serves). The agent/tooling layer
 (`bio_tools.py`, `grounding_checker.py`, `trace_generation.py`) is shared
 across Aims 2 and 3 — extend it in place rather than forking it per aim.
 
-**Immediate next step (Aim 2):** add **chemical cap descriptors** to the
-Simpson corpus (Finding 15). The cap demonstrably carries signal that an
-identity one-hot cannot learn at 17 caps over 32 compounds, and this is the
-cheapest experiment with a real chance of beating the concentration-only
-baseline that currently wins. After that, get MORE modulus data: Simpson is
+**Immediate next step (Aim 2):** the cap-descriptor experiment is DONE and
+negative (Finding 16) - cheap whole-molecule chemistry does not reach the cap
+effect, and nothing beats concentration alone on 0/12 seeds. Before building
+another feature set, run a POWER CHECK: with 13 identity clusters this corpus
+may be too small to resolve the effect at all, and that is cheaper to
+establish than another representation. Then get MORE modulus data: Simpson is
 only 32 compounds / 21 sequences / 13 clusters. Excerpt mining is ruled out
 (`mechanics_extraction.py`); full-text extraction reusing its four
 attachability requirements is the transferable route. Still worth asking the

@@ -460,6 +460,90 @@ def within_sequence_spread_report(records: Sequence[ModulusRecord]) -> SpreadRep
 
 
 # --------------------------------------------------------------------------
+# Cap chemistry (see offline/derive_cap_descriptors.py for provenance)
+# --------------------------------------------------------------------------
+
+#: Chemical descriptors for each distinct N-terminal cap, computed once
+#: offline with RDKit and checked in, like `VERIFIED_STRUCTURES`, so this
+#: module needs no cheminformatics dependency at import time.
+#:
+#: Finding 15 motivates them: an identity one-hot cannot work at 17 caps over
+#: 32 compounds, because a held-out compound's cap is usually absent from
+#: training. Continuous descriptors are shared across caps, so an unseen cap
+#: still lands somewhere sensible.
+#:
+#: The known limitation is in `cap_descriptor_collapse()`: these are
+#: whole-molecule descriptors and cannot see regiochemistry, so the 17 caps
+#: collapse to 12 distinct vectors. Every collapse is a set of positional
+#: isomers (1-Nap vs 2-Nap, the Br and Cl isomers, three OMe isomers), and
+#: varying exactly that is part of how this library was designed.
+CAP_DESCRIPTORS = {
+    'CC(C)(C)OC=O': {'cap_aromatic_rings': 0.0, 'cap_clogp': 0.958, 'cap_halogens': 0.0, 'cap_hba': 2.0, 'cap_hbd': 0.0, 'cap_heavy_atoms': 7.0, 'cap_largest_fused_aromatic': 0.0, 'cap_tpsa': 26.3},
+    'COc1cc2ccccc2cc1OCC=O': {'cap_aromatic_rings': 2.0, 'cap_clogp': 2.426, 'cap_halogens': 0.0, 'cap_hba': 3.0, 'cap_hbd': 0.0, 'cap_heavy_atoms': 16.0, 'cap_largest_fused_aromatic': 10.0, 'cap_tpsa': 35.53},
+    'COc1ccc2cc(OCC=O)ccc2c1': {'cap_aromatic_rings': 2.0, 'cap_clogp': 2.426, 'cap_halogens': 0.0, 'cap_hba': 3.0, 'cap_hbd': 0.0, 'cap_heavy_atoms': 16.0, 'cap_largest_fused_aromatic': 10.0, 'cap_tpsa': 35.53},
+    'COc1ccc2ccc(OCC=O)cc2c1': {'cap_aromatic_rings': 2.0, 'cap_clogp': 2.426, 'cap_halogens': 0.0, 'cap_hba': 3.0, 'cap_hbd': 0.0, 'cap_heavy_atoms': 16.0, 'cap_largest_fused_aromatic': 10.0, 'cap_tpsa': 35.53},
+    'Cc1ccc(C=O)c2ccccc12': {'cap_aromatic_rings': 2.0, 'cap_clogp': 2.961, 'cap_halogens': 0.0, 'cap_hba': 1.0, 'cap_hbd': 0.0, 'cap_heavy_atoms': 13.0, 'cap_largest_fused_aromatic': 10.0, 'cap_tpsa': 17.07},
+    'O=CCOc1cc(Cl)c2ccccc2c1': {'cap_aromatic_rings': 2.0, 'cap_clogp': 3.071, 'cap_halogens': 1.0, 'cap_hba': 2.0, 'cap_hbd': 0.0, 'cap_heavy_atoms': 15.0, 'cap_largest_fused_aromatic': 10.0, 'cap_tpsa': 26.3},
+    'O=CCOc1cc2ccccc2oc1=O': {'cap_aromatic_rings': 2.0, 'cap_clogp': 1.371, 'cap_halogens': 0.0, 'cap_hba': 4.0, 'cap_hbd': 0.0, 'cap_heavy_atoms': 15.0, 'cap_largest_fused_aromatic': 10.0, 'cap_tpsa': 56.51},
+    'O=CCOc1ccc(C(F)(F)F)cc1': {'cap_aromatic_rings': 1.0, 'cap_clogp': 2.283, 'cap_halogens': 3.0, 'cap_hba': 2.0, 'cap_hbd': 0.0, 'cap_heavy_atoms': 14.0, 'cap_largest_fused_aromatic': 6.0, 'cap_tpsa': 26.3},
+    'O=CCOc1ccc(Cl)c2ccccc12': {'cap_aromatic_rings': 2.0, 'cap_clogp': 3.071, 'cap_halogens': 1.0, 'cap_hba': 2.0, 'cap_hbd': 0.0, 'cap_heavy_atoms': 15.0, 'cap_largest_fused_aromatic': 10.0, 'cap_tpsa': 26.3},
+    'O=CCOc1ccc2cc(Br)ccc2c1': {'cap_aromatic_rings': 2.0, 'cap_clogp': 3.18, 'cap_halogens': 1.0, 'cap_hba': 2.0, 'cap_hbd': 0.0, 'cap_heavy_atoms': 15.0, 'cap_largest_fused_aromatic': 10.0, 'cap_tpsa': 26.3},
+    'O=CCOc1ccc2cc(C(=O)c3ccccc3)ccc2c1': {'cap_aromatic_rings': 3.0, 'cap_clogp': 3.649, 'cap_halogens': 0.0, 'cap_hba': 3.0, 'cap_hbd': 0.0, 'cap_heavy_atoms': 22.0, 'cap_largest_fused_aromatic': 10.0, 'cap_tpsa': 43.37},
+    'O=CCOc1ccc2ccccc2c1': {'cap_aromatic_rings': 2.0, 'cap_clogp': 2.418, 'cap_halogens': 0.0, 'cap_hba': 2.0, 'cap_hbd': 0.0, 'cap_heavy_atoms': 14.0, 'cap_largest_fused_aromatic': 10.0, 'cap_tpsa': 26.3},
+    'O=CCOc1ccc2ccccc2c1Br': {'cap_aromatic_rings': 2.0, 'cap_clogp': 3.18, 'cap_halogens': 1.0, 'cap_hba': 2.0, 'cap_hbd': 0.0, 'cap_heavy_atoms': 15.0, 'cap_largest_fused_aromatic': 10.0, 'cap_tpsa': 26.3},
+    'O=CCOc1cccc2c1CCCC2': {'cap_aromatic_rings': 1.0, 'cap_clogp': 2.143, 'cap_halogens': 0.0, 'cap_hba': 2.0, 'cap_hbd': 0.0, 'cap_heavy_atoms': 14.0, 'cap_largest_fused_aromatic': 6.0, 'cap_tpsa': 26.3},
+    'O=CCOc1cccc2ccccc12': {'cap_aromatic_rings': 2.0, 'cap_clogp': 2.418, 'cap_halogens': 0.0, 'cap_hba': 2.0, 'cap_hbd': 0.0, 'cap_heavy_atoms': 14.0, 'cap_largest_fused_aromatic': 10.0, 'cap_tpsa': 26.3},
+    'O=CCn1c2ccccc2c2ccccc21': {'cap_aromatic_rings': 3.0, 'cap_clogp': 2.993, 'cap_halogens': 0.0, 'cap_hba': 1.0, 'cap_hbd': 0.0, 'cap_heavy_atoms': 16.0, 'cap_largest_fused_aromatic': 13.0, 'cap_tpsa': 22.0},
+    'O=COCC1c2ccccc2-c2ccccc21': {'cap_aromatic_rings': 2.0, 'cap_clogp': 2.972, 'cap_halogens': 0.0, 'cap_hba': 2.0, 'cap_hbd': 0.0, 'cap_heavy_atoms': 17.0, 'cap_largest_fused_aromatic': 6.0, 'cap_tpsa': 26.3},
+}
+
+
+def cap_descriptor_collapse() -> Dict[Tuple[float, ...], List[str]]:
+    """Caps that share a descriptor vector, keyed by that vector.
+
+    Reported rather than hidden: it bounds what these descriptors can do
+    before any model is fitted. If two caps are indistinguishable here and
+    their gels differ, that difference is unreachable by this feature set,
+    and `cap_isomer_spread()` measures how much is at stake.
+    """
+    groups: Dict[Tuple[float, ...], List[str]] = {}
+    for cap, descriptors in CAP_DESCRIPTORS.items():
+        key = tuple(v for _, v in sorted(descriptors.items()))
+        groups.setdefault(key, []).append(cap)
+    return groups
+
+
+def cap_isomer_spread(
+    records: Sequence["ModulusRecord"],
+) -> List[Tuple[str, float, float, List[Tuple[str, float]]]]:
+    """G' spread between compounds that share BOTH a sequence and a cap vector.
+
+    These are the comparisons the cap descriptors cannot make. A small spread
+    means the collapse costs little; a large one means the feature set has a
+    second error floor on top of the sequence-only floor in
+    `within_sequence_spread_report`.
+    """
+    collapsed = {
+        cap: index
+        for index, caps in enumerate(cap_descriptor_collapse().values())
+        if len(caps) > 1
+        for cap in caps
+    }
+    buckets: Dict[Tuple[str, float, int], List[Tuple[str, float]]] = {}
+    for rec in records:
+        if rec.ncap_smiles not in collapsed:
+            continue
+        key = (rec.sequence, rec.concentration_mg_ml, collapsed[rec.ncap_smiles])
+        buckets.setdefault(key, []).append((rec.compound, rec.log10_g_prime))
+    out = []
+    for (sequence, conc, _), members in buckets.items():
+        if len(members) > 1:
+            values = [v for _, v in members]
+            out.append((sequence, conc, max(values) - min(values), members))
+    return sorted(out, key=lambda t: -t[2])
+
+
+# --------------------------------------------------------------------------
 # Features
 # --------------------------------------------------------------------------
 
@@ -467,6 +551,8 @@ def build_features(
     records: Sequence[ModulusRecord],
     use_concentration: bool = True,
     use_cap: bool = True,
+    use_cap_descriptors: bool = False,
+    use_sequence: bool = True,
 ) -> Tuple[np.ndarray, List[str]]:
     """Descriptors for each measurement.
 
@@ -477,18 +563,25 @@ def build_features(
       across corpora rather than resting on a new feature set;
     * log10 concentration, which is a legitimate covariate here (the grid is
       fixed, not escalated to the point of gelation as in Xu);
-    * the N-cap as a one-hot, which is what distinguishes the eight `FF`
-      compounds from each other.
+    * the N-cap, either as an identity one-hot (`use_cap`) or as chemical
+      descriptors (`use_cap_descriptors`) -- Finding 15 is that the first
+      cannot work at this cardinality and the second is the replacement.
+
+    `use_sequence` exists so the sequence block can be switched off without
+    hand-building a feature matrix at the call site, which is how the
+    concentration-only baseline is constructed.
     """
     caps = sorted({r.ncap_smiles for r in records})
     rows: List[List[float]] = []
     names: List[str] = []
     for index, rec in enumerate(records):
-        descriptors = describe(rec.sequence)
-        keys = sorted(descriptors)
-        values = [float(descriptors[k]) for k in keys]
-        if index == 0:
-            names = list(keys)
+        values: List[float] = []
+        if use_sequence:
+            descriptors = describe(rec.sequence)
+            keys = sorted(descriptors)
+            values.extend(float(descriptors[k]) for k in keys)
+            if index == 0:
+                names = list(keys)
         if use_concentration:
             values.append(float(np.log10(rec.concentration_mg_ml)))
             if index == 0:
@@ -499,6 +592,17 @@ def build_features(
             )
             if index == 0:
                 names.extend(f"cap[{c}]" for c in caps)
+        if use_cap_descriptors:
+            cap_row = CAP_DESCRIPTORS.get(rec.ncap_smiles)
+            if cap_row is None:
+                raise StructureError(
+                    f"no cap descriptors for {rec.ncap_smiles!r} (compound "
+                    f"{rec.compound}); re-run offline/derive_cap_descriptors.py"
+                )
+            cap_keys = sorted(cap_row)
+            values.extend(float(cap_row[k]) for k in cap_keys)
+            if index == 0:
+                names.extend(cap_keys)
         rows.append(values)
     return np.asarray(rows, dtype=float), names
 
@@ -523,6 +627,68 @@ def identity_cluster_groups(
 # --------------------------------------------------------------------------
 # Evaluation
 # --------------------------------------------------------------------------
+
+#: Ridge penalties searched by the nested selector.
+ALPHA_GRID: Tuple[float, ...] = (0.1, 1.0, 10.0, 100.0, 1000.0)
+
+
+def out_of_fold_ridge_nested(
+    X: np.ndarray,
+    y: np.ndarray,
+    folds: Sequence[Sequence[int]],
+    groups: Sequence[int],
+    alphas: Sequence[float] = ALPHA_GRID,
+    seed: int = 0,
+) -> Tuple[np.ndarray, List[float]]:
+    """Out-of-fold prediction with the ridge penalty chosen inside training.
+
+    Why this exists rather than a fixed alpha. A sweep over alpha scored on
+    the held-out rows, with the best value reported, is not an honest result:
+    it selects a hyperparameter on the test set. On this corpus it is not a
+    small effect either -- the cap-descriptor model moves from rho 0.434 at
+    alpha=1 to 0.569 at alpha=100, so whichever alpha is quoted decides the
+    conclusion.
+
+    Here each outer fold picks its own alpha by an inner grouped split of its
+    *training* compounds only, so no held-out row influences the choice. The
+    chosen alphas are returned alongside the predictions, because if they
+    disagree wildly across folds the model is not stable enough to believe
+    whatever its score says.
+    """
+    predictions = np.zeros(len(y), dtype=float)
+    chosen: List[float] = []
+    for fold in folds:
+        test = sorted(set(fold))
+        train = [i for i in range(len(y)) if i not in set(test)]
+        if not train or not test:
+            continue
+        inner_groups = [groups[i] for i in train]
+        n_inner = min(4, len(set(inner_groups)))
+        best_alpha, best_error = alphas[0], float("inf")
+        if n_inner >= 2:
+            inner_folds = grouped_kfold(inner_groups, n_folds=n_inner, seed=seed)
+            for alpha in alphas:
+                errors = []
+                for inner in inner_folds:
+                    inner_test = [train[i] for i in inner]
+                    inner_train = [i for i in train if i not in set(inner_test)]
+                    if not inner_train or not inner_test:
+                        continue
+                    model = RidgeRegressor(alpha=alpha).fit(
+                        X[inner_train], y[inner_train]
+                    )
+                    errors.append(
+                        float(np.mean(np.abs(
+                            model.predict(X[inner_test]) - y[inner_test]
+                        )))
+                    )
+                if errors and float(np.mean(errors)) < best_error:
+                    best_error, best_alpha = float(np.mean(errors)), alpha
+        chosen.append(best_alpha)
+        model = RidgeRegressor(alpha=best_alpha).fit(X[train], y[train])
+        predictions[test] = model.predict(X[test])
+    return predictions, chosen
+
 
 def out_of_fold_ridge(
     X: np.ndarray,
@@ -611,8 +777,7 @@ def sequence_only_vs_with_cap(
     records: Sequence[ModulusRecord],
     n_folds: int = 5,
     seed: int = 0,
-    alpha: float = 1.0,
-) -> Dict[str, Tuple[Optional[float], float]]:
+) -> Dict[str, Tuple[Optional[float], float, List[float]]]:
     """Does knowing the cap help, and by how much?
 
     Reported because `within_sequence_spread_report` predicts that it must:
@@ -626,20 +791,131 @@ def sequence_only_vs_with_cap(
     by_compound = [compound_index[r.compound] for r in records]
     folds = grouped_kfold(by_compound, n_folds=n_folds, seed=seed)
 
-    out: Dict[str, Tuple[Optional[float], float]] = {}
+    out: Dict[str, Tuple[Optional[float], float, List[float]]] = {}
     for label, kwargs in (
-        ("concentration only", dict(use_concentration=True, use_cap=False)),
-        ("sequence + concentration", dict(use_concentration=True, use_cap=False)),
-        ("sequence + concentration + cap", dict(use_concentration=True, use_cap=True)),
+        ("concentration only",
+         dict(use_sequence=False, use_concentration=True, use_cap=False)),
+        ("sequence + conc",
+         dict(use_sequence=True, use_concentration=True, use_cap=False)),
+        ("sequence + conc + cap one-hot",
+         dict(use_sequence=True, use_concentration=True, use_cap=True)),
+        ("sequence + conc + cap descriptors",
+         dict(use_sequence=True, use_concentration=True, use_cap=False,
+              use_cap_descriptors=True)),
+        ("conc + cap descriptors (no sequence)",
+         dict(use_sequence=False, use_concentration=True, use_cap=False,
+              use_cap_descriptors=True)),
+        ("cap descriptors only (no conc)",
+         dict(use_sequence=False, use_concentration=False, use_cap=False,
+              use_cap_descriptors=True)),
     ):
         X, _ = build_features(records, **kwargs)
-        if label == "concentration only":
-            X = np.asarray(
-                [[np.log10(r.concentration_mg_ml)] for r in records], dtype=float
-            )
-        predictions = [float(v) for v in out_of_fold_ridge(X, y, folds, alpha=alpha)]
-        out[label] = (spearman(y_list, predictions), mae(y_list, predictions))
+        raw, chosen = out_of_fold_ridge_nested(X, y, folds, by_compound)
+        predictions = [float(v) for v in raw]
+        out[label] = (
+            spearman(y_list, predictions), mae(y_list, predictions), chosen
+        )
     return out
+
+
+@dataclass
+class RepresentationReport:
+    """Feature-set comparison over several fold seeds, against one baseline.
+
+    Single-seed numbers on this corpus are not trustworthy and that is not a
+    hypothetical: with 32 compounds in 5 folds, seed 0 put the cap one-hot
+    and the cap descriptors at rho 0.499 and 0.496 -- indistinguishable --
+    while over twelve seeds they separate cleanly to 0.415 and 0.501. A
+    conclusion drawn from either single run would have been wrong in a
+    different direction.
+
+    So the comparison is paired: every feature set sees the same folds for a
+    given seed, and the report counts how often each one actually beats the
+    baseline rather than comparing two averages.
+    """
+
+    seeds: List[int]
+    baseline: str
+    rho_mean: Dict[str, float]
+    rho_sd: Dict[str, float]
+    mae_mean: Dict[str, float]
+    mae_sd: Dict[str, float]
+    mae_wins: Dict[str, int]
+    rho_delta: Dict[str, float]
+    mae_delta: Dict[str, float]
+
+    def format(self) -> str:  # noqa: A003
+        lines: List[str] = []
+        add = lines.append
+        add("=" * 78)
+        add(f"CAP REPRESENTATION, over {len(self.seeds)} fold seeds "
+            f"(folds by compound, nested alpha)")
+        add("=" * 78)
+        add(f"{'feature set':38s} {'rho':>14}  {'MAE':>14}  vs base")
+        add("-" * 78)
+        for name in self.rho_mean:
+            marker = "  [baseline]" if name == self.baseline else ""
+            wins = (
+                "" if name == self.baseline
+                else f"  MAE {self.mae_wins[name]}/{len(self.seeds)}"
+            )
+            add(
+                f"{name:38s} "
+                f"{self.rho_mean[name]:+.3f}+-{self.rho_sd[name]:.3f}  "
+                f"{self.mae_mean[name]:.3f}+-{self.mae_sd[name]:.3f}"
+                f"{wins}{marker}"
+            )
+        add("")
+        beat = [n for n, w in self.mae_wins.items() if w > len(self.seeds) // 2]
+        if beat:
+            add(f"Beats the baseline on MAE in most seeds: {', '.join(beat)}")
+        else:
+            add(
+                f"NO feature set beats '{self.baseline}' on MAE in even half "
+                f"the seeds."
+            )
+        add("=" * 78)
+        return "\n".join(lines)
+
+
+def cap_representation_report(
+    records: Sequence[ModulusRecord],
+    seeds: Sequence[int] = tuple(range(12)),
+    baseline: str = "concentration only",
+) -> RepresentationReport:
+    """Run `sequence_only_vs_with_cap` over several seeds and pair the results."""
+    rho: Dict[str, List[float]] = {}
+    err: Dict[str, List[float]] = {}
+    for seed in seeds:
+        for name, (r, m, _) in sequence_only_vs_with_cap(records, seed=seed).items():
+            rho.setdefault(name, []).append(float("nan") if r is None else r)
+            err.setdefault(name, []).append(m)
+
+    def mean(xs: Sequence[float]) -> float:
+        return sum(xs) / len(xs)
+
+    def sd(xs: Sequence[float]) -> float:
+        if len(xs) < 2:
+            return 0.0
+        mu = mean(xs)
+        return (sum((x - mu) ** 2 for x in xs) / (len(xs) - 1)) ** 0.5
+
+    base_rho, base_err = rho[baseline], err[baseline]
+    return RepresentationReport(
+        seeds=list(seeds),
+        baseline=baseline,
+        rho_mean={k: mean(v) for k, v in rho.items()},
+        rho_sd={k: sd(v) for k, v in rho.items()},
+        mae_mean={k: mean(v) for k, v in err.items()},
+        mae_sd={k: sd(v) for k, v in err.items()},
+        mae_wins={
+            k: sum(1 for a, b in zip(v, base_err) if a < b) for k, v in err.items()
+        },
+        rho_delta={k: mean([a - b for a, b in zip(v, base_rho)])
+                   for k, v in rho.items()},
+        mae_delta={k: mean([a - b for a, b in zip(v, base_err)])
+                   for k, v in err.items()},
+    )
 
 
 # --------------------------------------------------------------------------
@@ -710,24 +986,27 @@ def _run_real_corpus() -> None:
         print(report.summary("descriptor_ridge"))
 
     print()
-    print("=" * 72)
-    print("DOES THE CAP CARRY THE SIGNAL? (folds by compound)")
-    print("=" * 72)
-    for label, (rho, err) in sequence_only_vs_with_cap(records).items():
-        rho_text = "n/a" if rho is None else f"{rho:+.3f}"
-        print(f"  {label:34s} rho {rho_text}   MAE {err:.3f} log10")
+    groups = cap_descriptor_collapse()
     n_caps = len({r.ncap_smiles for r in records})
     n_cmpd = len({r.compound for r in records})
+    print("=" * 78)
+    print("CAP DESCRIPTOR RESOLUTION")
+    print("=" * 78)
+    print(f"  {n_caps} distinct N-caps across {n_cmpd} compounds, but only "
+          f"{len(groups)} distinct descriptor vectors.")
+    print("  Every collapse is a set of positional isomers: whole-molecule")
+    print("  descriptors cannot see regiochemistry, and this library varies it.")
+    isomers = cap_isomer_spread(records)
+    if isomers:
+        spreads = sorted(x[2] for x in isomers)
+        median = spreads[len(spreads) // 2]
+        print(f"  G' spread between compounds sharing a sequence AND a cap")
+        print(f"  vector: median {median:.2f} log10 ({10 ** median:.1f}x), "
+              f"max {max(spreads):.2f} ({10 ** max(spreads):.1f}x).")
+        print("  Small against the 0.43 sequence-only floor, so the collapse")
+        print("  costs little -- the limitation is real but not the problem.")
     print()
-    print(f"  {n_caps} distinct N-caps across {n_cmpd} compounds "
-          f"({n_caps / n_cmpd:.0%} as many caps as compounds).")
-    print("  The within-sequence spread above says the cap carries real signal,")
-    print("  yet adding it as a one-hot makes the model worse. Both are true: at")
-    print("  this cardinality a held-out compound usually carries a cap seen in")
-    print("  no training row, so its column is all-zero where it is fitted and")
-    print("  the model gains one noise parameter per cap for nothing. The cap needs")
-    print("  CHEMICAL descriptors (ring count, halogen, logP), not an identity")
-    print("  one-hot -- which is a concrete next step, not a dead end.")
+    print(cap_representation_report(records).format())
 
 
 def main() -> None:
