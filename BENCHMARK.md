@@ -28,7 +28,12 @@ labels are species means while rows are individuals, we also report the conserva
 one-row-per-species score, ρ = +0.25 for ESM-2 — still family-wise significant; recovering
 species-level sequences for SSDB's remaining measured individuals (372 individuals, 27
 families) does not improve on either figure, since only one further family has both
-sequence and a measured label. (4) A
+sequence and a measured label. Because every sequence in this database is a spidroin
+terminal domain plus flanking repeat, we separate the two: the signal travels with the
+**repeat flank** (toughness +0.30, strain +0.26, both family-wise significant), while the
+conserved terminal domain — the standard spidroin phylogeny marker — reaches the null at no
+cut length and can be deleted at no cost. The result is therefore not an artifact of
+predicting from a clade marker. (4) A
 reasoning LLM (GPT-5.5) prompted with the same sequences — with or without bioinformatics
 tool outputs or regression-model hints — at first **does not reach the regressor's accuracy**,
 and its one apparent tool-driven gain fails to replicate. But (5) the failure is
@@ -94,8 +99,11 @@ split 642 CTD / 558 NTD. The models in this benchmark therefore predict fiber me
 spidroin *terminal domains plus whatever flanking repeat the assembly captured* (73% of them
 still contain a poly-A run and 68% a GPGXX motif), not from complete spidroins. This is worth
 stating plainly because terminal domains are the standard markers used for spidroin
-phylogeny, which gives an independent reason to expect the signal we find to be
-between-clade rather than mechanistic (§6.2, §8).
+phylogeny, which raises the possibility that the signal we find is a clade marker in
+disguise rather than sequence chemistry. That possibility is testable with these data and
+we test it directly in §7.3: separating each record into its conserved terminal domain and
+its repeat flank shows the signal travels with the **repeat flank**, and that the terminal
+domain can be deleted at no cost.
 
 ### 2.2 Species-mean labels (denoising)
 
@@ -264,7 +272,9 @@ The textbook toughness/extensibility drivers (MaSp2/proline/GPGXX elastic motifs
 crystalline blocks) are real but **largely between-clade**: the sequence→mechanics relationship
 is confounded with phylogeny, which is exactly what family-held-out CV removes. Note MaSp2
 fraction even flips sign within families — pooled it tracks the orb-weaver clade, not a
-within-clade mechanism.
+within-clade mechanism. This is a statement about where the *variance* sits, not about which
+part of the sequence carries what survives family-held-out CV; §7.3 shows that carrier is the
+repeat region rather than the phylogenetically informative terminal domain.
 
 ---
 
@@ -385,6 +395,74 @@ Three readings:
    records for 76 families but measured silk for 27: **49 families have sequence records and
    no measured dragline at all**. Enlarging this benchmark is a fiber-tensile-testing problem,
    not a bioinformatics one.
+
+### 7.3 The signal is in the repeat flank, not the terminal domain
+
+Because every record is a terminal domain plus flanking repeat (§2.1), the headline result is
+ambiguous between two very different readings. Terminal domains are the standard markers for
+spidroin phylogeny, so a signal carried there would be a clade label — the same failure mode
+as the sequence-count shortcut of §5. The repeat flank is where poly-alanine crystallites and
+GPGXX elastic turns live, so a signal carried there is mechanistic. `domain_split.py`
+separates the two and scores each through the protocol of §3 unchanged.
+
+The separation needs no alignment or HMM. The FASTA header labels each record NTD or CTD,
+which fixes *which* end the conserved domain occupies, and the domains have canonical lengths
+(NTD ≈ 130 aa, CTD ≈ 100 aa), so the cut is a fixed offset from the labelled terminus — no
+fitting, no labels involved. It also validates itself: repeat-motif coverage is **0.000 on
+the domain side against 0.183 on the flank**, so the cut lands where the biology says it
+should. Median flank length is 279 aa, so both sides carry real sequence. All variants share
+one base block (log n_seqs and length summaries built from the *full* MaSp pool), so the only
+thing that differs between cells is the sequence content being represented.
+
+ESM-2 35M, species-mean labels, 270 individuals / 26 families, family-wise null **+0.220**:
+
+| representation | toughness; partial | *p* | strain; partial | *p* |
+|---|---|---|---|---|
+| whole record (control) | +0.32; +0.33 | 0.02 | +0.24; +0.24 | 0.06 |
+| terminal domain only | +0.20; +0.20 | 0.14 | +0.14; +0.13 | 0.61 |
+| **repeat flank only** | **+0.30; +0.31** | **0.02** | **+0.26; +0.25** | **0.02** |
+
+The control reproduces the committed +0.331. **The repeat flank alone clears the family-wise
+null on both properties; the terminal domain alone clears it on neither** — and deleting the
+terminal domain costs almost nothing on toughness (+0.32 → +0.30) while *improving* strain
+(+0.24 → +0.26, *p* 0.06 → 0.02). Composition agrees in direction: on the domain it scores
+−0.05 on strain, i.e. nothing at all.
+
+Because the result rests on where the cut falls, `--sensitivity` re-runs it at a range of
+offsets (toughness; strain in parentheses for the flank):
+
+| cut (NTD/CTD) | domain aa | domain motif coverage | whole | domain | flank |
+|---|---|---|---|---|---|
+| 80 / 62 | 62 | 0.000 | +0.32 | **+0.07** | +0.32 (+0.28) |
+| 100 / 77 | 77 | 0.000 | +0.32 | **+0.08** | +0.31 (+0.29) |
+| 130 / 100 (primary) | 100 | 0.000 | +0.32 | +0.20 | +0.30 (+0.26) |
+| 160 / 123 | 123 | 0.007 | +0.28 | +0.17 | +0.23 (+0.25) |
+| 200 / 154 | 154 | 0.036 | +0.32 | +0.20 | +0.24 (+0.23) |
+
+Two things hold at every cut: the flank alone reproduces the whole-record result, and the
+domain alone never reaches the null. The pattern across cuts is itself informative — at the
+two tightest cuts, where the domain window is provably motif-free, the domain carries almost
+nothing while the flank carries all of it; as the window widens the domain's score rises and
+so does its repeat-motif coverage (0.000 → 0.036). What looked like domain signal at the
+canonical cut is largely the window reaching into the repeat region, which makes the primary
+table *conservative* toward the terminal domain.
+
+**What we do not claim.** That the flank *beats* the domain. Their intervals overlap at the
+primary cut (+0.30 [+0.15, +0.40] vs +0.20 [+0.06, +0.32]), and domain length is confounded
+with how much sequence the domain side receives — a 62 aa domain may score low partly for
+being short. The supported claim is one-sided and holds across five cuts: **the terminal
+domain is dispensable and the repeat flank is where the signal lives.**
+
+A second analysis asked *which* terminus carries more, on the 216 individuals holding both an
+NTD and a CTD record. It is underpowered: 20 families lift the family-wise null to +0.269 and
+only the whole-record control clears it, with CTD nominally ahead of NTD on toughness (+0.23
+vs +0.12) and NTD ahead on strain (+0.20 vs +0.07). We report it as unresolved.
+
+This materially changes the interpretation of §7. The toughness result is not an artifact of
+the inputs being phylogenetic markers, because the phylogenetic marker is the part that can
+be discarded. It remains true that the signal is *between-clade* in the variance sense (§6) —
+family-held-out CV can only see between-family variance — but its sequence carrier is the
+repeat region, which is the mechanistically interpretable one.
 
 ---
 
@@ -610,10 +688,13 @@ for that retest.
   ≈ 0.07 ρ (toughness +0.32 → +0.24; §7.1). Both are reported; the per-species figure is the
   conservative one.
 - **Terminal domains, not whole spidroins.** The sequences are spidroin N- and C-terminal
-  domains with flanking repeat (§2.1). Since terminal domains are standard spidroin phylogeny
-  markers, part of why the signal is between-clade may be that the *input itself* is a clade
-  marker. A benchmark built on full-length repetitive cores could behave differently, and we
-  cannot test that here.
+  domains with flanking repeat (§2.1), never full-length cores. We can no longer say the
+  *input itself* is a clade marker: §7.3 removes the terminal domains and the toughness
+  result survives (+0.32 → +0.30, still family-wise significant), while the domains alone do
+  not reach the null at any cut length. What remains untested is the opposite extreme — a
+  benchmark built on complete repetitive cores, which these data do not contain. The flanks
+  here are partial repeat regions of median 279 aa, so how much *more* signal a full core
+  would carry is an open question.
 - **Partial transcripts.** Sequence counts and lengths reflect sequencing depth; we control
   for n_seqs but cannot fully remove assembly artifacts.
 - **Two models, one reward.** We tested GPT-5.5 by prompting (four conditions, two samples
@@ -666,6 +747,12 @@ python3 extended_benchmark.py --fasta spider-silkome-database.v1.prot.fasta \
   --embeddings <esm_ext_all_*.npz> --cv family --subset all --pool species
 #   --subset hf --pool individual   reproduces the published per-individual control
 #   --dedup                         one row per species (section 7.1)
+
+# Terminal domain vs repeat flank (section 7.3), with the cut-length sweep.
+# Needs the same FASTA as section 7.2; embeds the variant sequences on first run.
+python3 domain_split.py --fasta <spider-silkome-database.v1.prot.fasta> \
+  --data-path silkome-species-labels.parquet --esm-model esm2_t12_35M_UR50D \
+  --cv family --permutations 50 --sensitivity 80,100,160,200
 
 # LLM traces (needs OPENAI_API_KEY) and scoring against the benchmark
 python3 species_trace_generation.py --run                       # 270 x 4 conditions

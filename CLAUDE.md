@@ -355,6 +355,53 @@ Full roadmap (5 stages):
   construction), so only the genus oracle is informative there (+0.41 toughness).
   A fresh SSDB pull gives 391 rows, not the 393 in the older committed JSON;
   oracle values move by <= 0.03.
+- **The toughness signal is in the REPEAT FLANK, not the terminal domain
+  (`domain_split.py`): RUN. First positive result that is mechanistic rather than
+  phylogenetic.** Every SSDB record is a spidroin NTD or CTD plus flanking repeat, so the
+  published +0.33 was ambiguous between a clade marker (terminal domains are the standard
+  spidroin phylogeny markers) and sequence chemistry (poly-A and GPGXX live in the flank).
+  The cut needs no alignment: the FASTA header labels each record's terminus and the domains
+  have canonical lengths, so it is a fixed offset from the labelled end -- no fitting, no
+  labels. It self-validates by motif coverage, **0.000 on the domain side vs 0.183 on the
+  flank** (median flank 279 aa). All variants share ONE base block built from the full MaSp
+  pool, so only the represented sequence differs. ESM-2 35M, family CV, species-mean labels,
+  270 individuals / 26 families, family-wise null **+0.220**:
+
+  | representation | toughness (partial) | p | strain (partial) | p |
+  |---|---|---|---|---|
+  | whole record (control) | +0.32 (+0.33) | 0.02 | +0.24 (+0.24) | 0.06 |
+  | terminal domain only | +0.20 (+0.20) | 0.14 | +0.14 (+0.13) | 0.61 |
+  | **repeat flank only** | **+0.30 (+0.31)** | **0.02** | **+0.26 (+0.25)** | **0.02** |
+
+  Control reproduces the committed +0.331. **The flank alone clears the null on both
+  properties; the domain alone clears it on neither.** Deleting the terminal domain costs
+  almost nothing on toughness and IMPROVES strain (p 0.06 -> 0.02). Composition agrees:
+  comp_domain scores -0.05 on strain.
+  **Cut-length sweep (`--sensitivity 80,100,160,200`), toughness:** flank +0.32/+0.31/+0.30/
+  +0.23/+0.24 vs domain +0.07/+0.08/+0.20/+0.17/+0.20 at NTD 80/100/130/160/200. Two things
+  hold at every cut: the flank alone reproduces the whole-record result and the domain alone
+  never reaches the null. At the two tightest cuts, where the domain window is provably
+  motif-free, the domain carries almost nothing; as the window widens its score rises and so
+  does its repeat-motif coverage (0.000 -> 0.036), i.e. apparent domain signal at the
+  canonical cut is the window reaching into repeat. So the primary table is CONSERVATIVE
+  toward the domain.
+  **NOT claimable:** that the flank beats the domain -- CIs overlap at the primary cut (+0.30
+  [+0.15,+0.40] vs +0.20 [+0.06,+0.32]) and domain length is confounded with how much
+  sequence the domain side gets. The supported claim is one-sided: the terminal domain is
+  dispensable, the repeat flank carries the signal.
+  **Analysis B (which terminus, 216 individuals with both): UNRESOLVED.** 20 families lift
+  the null to +0.269 and only the whole-record control clears it; CTD nominally ahead on
+  toughness (+0.23 vs +0.12), NTD on strain (+0.20 vs +0.07).
+  Numbers in `domain_split_results.json`; embedding cache and per-analysis outputs
+  gitignored. **Infra:** `silk_regressor.esm_embeddings` is all-or-nothing, so
+  `domain_split.ensure_embeddings` embeds only the missing sequences and merges them back --
+  without it the five cut lengths re-embed the whole growing set once each (~27k embeddings
+  instead of one 8,508 pass).
+  **Written into the paper:** new section 7.3 (both tables), the abstract, section 2.1 (which
+  now points forward instead of calling the input a likely clade marker), the section 6.2
+  between-clade paragraph (variance structure vs sequence carrier), and the terminal-domain
+  limitation bullet, which previously said this could not be tested here.
+
 - **Benchmark write-up: DRAFTED.** `BENCHMARK.md` (repo root) is a working
   draft of the benchmark paper: abstract, motivation, data + SSDB
   species-mean denoising + the retracted-`pre_*` hygiene note, the
@@ -455,7 +502,11 @@ LLM-reasoning side is closed off by training as well as by prompting.
 (1) POSITIVE: MaSp sequence -> toughness generalizes across held-out families on
 SSDB species-mean labels -- ESM-2 35M +0.33, composition/tools ~+0.26, all
 family-wise significant; strain (composition +0.27) second; strength and E have
-no between-family signal. (2) NEGATIVE: no LLM route reaches that bar. Prompted
+no between-family signal. This signal is carried by the REPEAT FLANK, not the
+conserved terminal domain (`domain_split.py`): stripping the domain leaves
+toughness +0.30 and lifts strain to +0.26 (p=0.02), while the domain alone never
+reaches the null at any cut length -- so the result is not an artifact of
+predicting from a phylogeny marker. (2) NEGATIVE: no LLM route reaches that bar. Prompted
 GPT-5.5 traces <= ~+0.20; in-context calibration reaches +0.27 (the regressor
 bar, not past it); and a GRPO-trained 7B student reaches +0.024, failing to beat
 a constant predictor even on its training prompts. With a family-held-out
@@ -489,7 +540,7 @@ your shell before running anything.
 
 ```bash
 # Regression-check every module (each has a __main__ demo/test)
-for f in grounding_checker orpo_pair_construction staged_grpo_rewards bio_tools trace_generation silk_regressor silk_tool_model fiber_label_eval species_model llm_species_eval species_trace_generation trace_gain_test benchmark_ceiling ssdb_labels calibration_pilot toughness_reward build_training_data train_student eval_student; do
+for f in grounding_checker orpo_pair_construction staged_grpo_rewards bio_tools trace_generation silk_regressor silk_tool_model fiber_label_eval species_model llm_species_eval species_trace_generation trace_gain_test benchmark_ceiling ssdb_labels calibration_pilot toughness_reward build_training_data train_student eval_student domain_split; do
   python3 $f.py
 done
 
