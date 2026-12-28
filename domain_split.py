@@ -198,6 +198,31 @@ def all_sequences(pools):
     return sorted({s for v in pools.values() for p in v for s in p})
 
 
+def ensure_embeddings(need, cache, model):
+    """Embed only what the cache lacks and merge it back in.
+
+    `silk_regressor.esm_embeddings` is all-or-nothing: hand it a list with one
+    missing sequence and it re-embeds every one. The sensitivity sweep changes
+    both the domain and the flank string at each cut length, so going through
+    that path once per length would re-embed the whole growing set each time.
+    Embedding the difference and merging keeps the sweep to a single pass."""
+    have = {}
+    if os.path.exists(cache):
+        z = np.load(cache, allow_pickle=True)
+        have = dict(zip(z["seqs"], z["emb"]))
+    missing = sorted(set(need) - set(have))
+    if missing:
+        from silk_regressor import esm_embeddings
+        print(f"embedding {len(missing)} new sequences (cache holds {len(have)}) "
+              f"-> {cache}", file=sys.stderr, flush=True)
+        E = esm_embeddings(missing, model)  # no cache_path: embed exactly these
+        have.update(zip(missing, E))
+        keys = list(have)
+        np.savez(cache, seqs=np.array(keys, dtype=object),
+                 emb=np.stack([have[k] for k in keys]))
+    return have
+
+
 # ---------------------------------------------------------------------------
 
 
@@ -313,48 +338,51 @@ def main():
     if not (val["domain_motif_density"] < 0.02 <= val["flank_motif_density"]):
         sys.exit("cut rejected: repeat motifs are not separated by it")
 
-    need = all_sequences(pools)
+    # Build every cut length up front so the whole sweep needs ONE embedding
+    # pass over the union of sequences it will ever ask for.
+    sens_lens = [int(x) for x in a.sensitivity.split(",") if x.strip()] if a.sensitivity else []
+    sens = {}
+    for ntd_len in sens_lens:
+        dl = {"NTD": ntd_len,
+              "CTD": int(round(ntd_len * DOMAIN_LEN["CTD"] / DOMAIN_LEN["NTD"]))}
+        sens[ntd_len] = (dl,) + build_variants(df, reg, dl)
+
+    need = set(all_sequences(pools))
+    for _, p2, _, _, _ in sens.values():
+        need |= set(all_sequences(p2))
     cache = a.embeddings or f"esm_domsplit_{a.esm_model}.npz"
-    have = set()
-    if os.path.exists(cache):
-        have = set(np.load(cache, allow_pickle=True)["seqs"])
-    if set(need) - have:
-        from silk_regressor import esm_embeddings
-        print(f"embedding {len(set(need) - have)} new sequences -> {cache}",
-              file=sys.stderr, flush=True)
-        esm_embeddings(sorted(set(need) | have), a.esm_model, cache_path=cache)
-    z = np.load(cache, allow_pickle=True)
-    emb = dict(zip(z["seqs"], z["emb"]))
+    emb = ensure_embeddings(sorted(need), cache, a.esm_model)
 
     out = {"model": a.esm_model, "cv": a.cv, "split": {**report, **val},
            "domain_len": DOMAIN_LEN,
            "analyses": run_analyses(df, pools, base, n_seqs, emb, a.out, a.cv,
                                     a.folds, a.repeats, a.permutations)}
 
-    if a.sensitivity:
+    if sens:
+        # Does the answer hang on the exact offset? Same rows, same base block,
+        # same protocol -- only where the cut falls changes. No permutation null
+        # here: these are a robustness sweep around analysis A, not new claims.
+        from species_model import run as sm_run
         out["sensitivity"] = {}
-        for ntd_len in [int(x) for x in a.sensitivity.split(",")]:
-            dl = {"NTD": ntd_len, "CTD": int(round(ntd_len * DOMAIN_LEN["CTD"]
-                                                   / DOMAIN_LEN["NTD"]))}
-            p2, b2, ns2, _ = build_variants(df, reg, dl)
-            missing = set(all_sequences(p2)) - set(emb)
-            if missing:
-                from silk_regressor import esm_embeddings
-                print(f"embedding {len(missing)} sequences for NTD={ntd_len}",
-                      file=sys.stderr, flush=True)
-                esm_embeddings(sorted(set(emb) | missing), a.esm_model, cache_path=cache)
-                z = np.load(cache, allow_pickle=True)
-                emb = dict(zip(z["seqs"], z["emb"]))
+        for ntd_len, (dl, p2, b2, ns2, rep2) in sorted(sens.items()):
+            val2 = validate_split(p2, reg)
             idx = rows_with(p2, ["whole", "domain", "flank"])
-            from species_model import run as sm_run
             X = {f"esm_{v}": np.hstack([esm_block([p2[v][i] for i in idx], emb), b2[idx]])
                  for v in ("whole", "domain", "flank")}
+            print(f"\n=== sensitivity NTD={dl['NTD']} CTD={dl['CTD']}: {len(idx)} rows, "
+                  f"domain motif {val2['domain_motif_density']:.3f} / flank "
+                  f"{val2['flank_motif_density']:.3f} ===", flush=True)
             res, _ = sm_run(df.iloc[idx].reset_index(drop=True),
                             f"{a.out}_sens{ntd_len}_{a.cv}", cv=a.cv, folds=a.folds,
                             repeats=a.repeats, n_perm=0, X=X, n_seqs=ns2[idx])
-            out["sensitivity"][str(dl)] = {
-                m: {t: round(r["rho"], 3) for t, r in tt.items()}
-                for m, tt in res.items()}
+            out["sensitivity"][f"NTD{dl['NTD']}_CTD{dl['CTD']}"] = {
+                "rows": int(len(idx)),
+                "domain_motif_density": val2["domain_motif_density"],
+                "flank_motif_density": val2["flank_motif_density"],
+                "median_domain_len": val2["median_domain_len"],
+                "median_flank_len": val2["median_flank_len"],
+                "cells": {m: {t: round(r["rho"], 3) for t, r in tt.items()}
+                          for m, tt in res.items()}}
 
     with open(f"{a.out}.json", "w") as fh:
         json.dump(out, fh, indent=1)

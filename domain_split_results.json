@@ -347,5 +347,115 @@
     }
    }
   }
+ },
+ "sensitivity": {
+  "NTD80_CTD62": {
+   "rows": 270,
+   "domain_motif_density": 0.0,
+   "flank_motif_density": 0.15583258389890167,
+   "median_domain_len": 62,
+   "median_flank_len": 315,
+   "cells": {
+    "esm_whole": {
+     "strength": 0.136,
+     "toughness": 0.321,
+     "E": 0.082,
+     "strain": 0.236
+    },
+    "esm_domain": {
+     "strength": 0.033,
+     "toughness": 0.072,
+     "E": -0.16,
+     "strain": 0.11
+    },
+    "esm_flank": {
+     "strength": 0.101,
+     "toughness": 0.315,
+     "E": 0.052,
+     "strain": 0.281
+    }
+   }
+  },
+  "NTD100_CTD77": {
+   "rows": 270,
+   "domain_motif_density": 0.0,
+   "flank_motif_density": 0.16526402355413675,
+   "median_domain_len": 77,
+   "median_flank_len": 300,
+   "cells": {
+    "esm_whole": {
+     "strength": 0.136,
+     "toughness": 0.321,
+     "E": 0.082,
+     "strain": 0.236
+    },
+    "esm_domain": {
+     "strength": 0.017,
+     "toughness": 0.079,
+     "E": -0.098,
+     "strain": 0.141
+    },
+    "esm_flank": {
+     "strength": 0.092,
+     "toughness": 0.31,
+     "E": 0.022,
+     "strain": 0.289
+    }
+   }
+  },
+  "NTD160_CTD123": {
+   "rows": 267,
+   "domain_motif_density": 0.007338287039138283,
+   "flank_motif_density": 0.20076448426300014,
+   "median_domain_len": 123,
+   "median_flank_len": 264,
+   "cells": {
+    "esm_whole": {
+     "strength": 0.125,
+     "toughness": 0.281,
+     "E": 0.111,
+     "strain": 0.219
+    },
+    "esm_domain": {
+     "strength": 0.13,
+     "toughness": 0.173,
+     "E": 0.002,
+     "strain": 0.101
+    },
+    "esm_flank": {
+     "strength": 0.006,
+     "toughness": 0.226,
+     "E": -0.0,
+     "strain": 0.254
+    }
+   }
+  },
+  "NTD200_CTD154": {
+   "rows": 262,
+   "domain_motif_density": 0.03644795778186595,
+   "flank_motif_density": 0.21356664037334241,
+   "median_domain_len": 154,
+   "median_flank_len": 245,
+   "cells": {
+    "esm_whole": {
+     "strength": 0.163,
+     "toughness": 0.321,
+     "E": 0.126,
+     "strain": 0.229
+    },
+    "esm_domain": {
+     "strength": 0.126,
+     "toughness": 0.196,
+     "E": 0.085,
+     "strain": 0.058
+    },
+    "esm_flank": {
+     "strength": -0.041,
+     "toughness": 0.238,
+     "E": -0.018,
+     "strain": 0.229
+    }
+   }
+  }
  }
 }
