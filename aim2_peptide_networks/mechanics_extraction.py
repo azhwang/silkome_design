@@ -191,6 +191,10 @@ QUALITATIVE = "qualitative"
 SUSPECT_OCR_EXPONENT = "suspect_ocr_exponent"
 INSTRUMENT_SETTING = "instrument_setting"
 NON_POINT = "non_point_value"
+#: Several values in one sentence with no parsed value-to-system mapping.
+MULTI_SYSTEM = "multi_system"
+#: A flattened table row or review summary table, not prose.
+TABLE_ROW = "table_row"
 
 #: Classifications that can become a training label as-is.
 USABLE_VALUE_KINDS = (ABSOLUTE,)
@@ -429,6 +433,38 @@ def parse_quantities(sentence: str) -> List[Quantity]:
 #: storage modulus moves by orders of magnitude across the concentrations a
 #: single paper reports, so a modulus with no concentration is not a
 #: measurement of anything in particular.
+#: A value stated as "39 +- 7.8 Pa" has ONE measurement and one uncertainty.
+#: Parsing the uncertainty as the measurement is a 10x error that looks
+#: entirely plausible, and it was the single most damaging failure mode when
+#: this extractor was first run on full texts: five of its twenty-seven
+#: "attachable" records were error terms ("5.7 +- 0.55 kPa" -> 550 Pa instead
+#: of 5700). Spotted only by hand-reading, never by any aggregate.
+_ERROR_TERM = re.compile(
+    r"(\d+(?:\.\d+)?)\s*(?:\u00b1|\+[/-]?-|\+/-)\s*(\d+(?:\.\d+)?)"
+)
+
+#: Physically possible peptide gel concentrations. Outside these a parse is
+#: wrong, not interesting: 0.004 mg/mL cannot gel and 29.58 % w/v was picked
+#: out of a shear-strain figure. Bounds are deliberately generous -- they
+#: reject nonsense, not unusual experiments.
+CONCENTRATION_BOUNDS: Dict[str, Tuple[float, float]] = {
+    "concentration_mg_ml": (0.05, 500.0),
+    "concentration_wt_pct": (0.01, 25.0),
+    "concentration_mM": (0.05, 1000.0),
+}
+
+#: Cues that a "sentence" is really a flattened table row or a review-article
+#: summary table. The plain-text rendition of a paper collapses tables into
+#: prose, producing pseudo-sentences carrying many values and many conditions
+#: at once; attaching any one pairing from those is guesswork.
+TABLE_ROW_CUES = (
+    r"\bsummary of\b",
+    r"\bpeptide sequences or composition\b",
+    r"\bmechanical properties\b\s+\bbioactivity\b",
+    r"\bRefs?\.\s*$",
+    r"\[\s*\[\d+\]",
+)
+
 _CONDITION_PATTERNS: Sequence[Tuple[str, str]] = (
     ("concentration_mM", r"(" + _NUMBER + r")\s*mM\b"),
     ("concentration_mg_ml", r"(" + _NUMBER + r")\s*mg\s*(?:/|\s+per\s+)\s*m[lL]\b"),
@@ -594,7 +630,13 @@ def _classify_property(sentence: str) -> Tuple[Optional[str], bool]:
     s = normalise_text(sentence)
     # Guard: a standard free energy is not a modulus.
     thermo = bool(re.search(r"(?:\u0394|\bdelta\s*)G0\b", s, re.I))
-    for name, pat in PROPERTY_PATTERNS:
+    # Take the property named EARLIEST in the sentence, not the first entry in
+    # the pattern list. "a storage modulus plateau of 294 Pa, a G'/G'' ratio of
+    # ~10:1" names the storage modulus and merely mentions the loss modulus in
+    # a ratio, but list order alone labelled it loss_modulus. The subject of
+    # the sentence comes first; a ratio mentioned afterwards does not rename it.
+    candidates = []
+    for order, (name, pat) in enumerate(PROPERTY_PATTERNS):
         m = re.search(pat, s, re.I)
         if not m:
             continue
@@ -603,8 +645,66 @@ def _classify_property(sentence: str) -> Tuple[Optional[str], bool]:
         if ocr and thermo and not re.search(r"modulus|rheolog|storage|loss", s, re.I):
             # "dG0" with no rheology context nearby: thermodynamics.
             continue
-        return name, ocr
-    return None, False
+        candidates.append((m.start(), order, name, ocr))
+    if not candidates:
+        return None, False
+    _, _, name, ocr = min(candidates)
+    return name, ocr
+
+
+#: "577.6, 905.0, and 33.4 Pa" states three measurements sharing one unit.
+#: `parse_quantities` sees only the unit-bearing one, so the several-values
+#: guard never fires and an arbitrary member of the list is attached to
+#: whatever condition is nearby. Found by hand-reading the survivors of the
+#: first guard pass, not by any count.
+_SHARED_UNIT_LIST = re.compile(
+    r"\d+(?:\.\d+)?\s*(?:,|\band\b|\bor\b|\bversus\b|\bvs\.?\b)\s*"
+    r"(?:and\s+)?\d+(?:\.\d+)?\s*(?:k|m|M|G)?Pa\b",
+    re.I,
+)
+
+#: An order-of-magnitude claim, often carrying a citation, is not a
+#: measurement of this paper's own system. "on the order of 10^3 Pa [38]"
+#: flattens to "103 Pa", which parses as a plausible point value and is wrong
+#: by a factor of ten.
+_ORDER_CUES = (
+    r"\bon\s+the\s+order\s+of\b",
+    r"\border\s+of\s+magnitude\b",
+    r"\btypically\s+(?:in\s+the\s+)?range\b",
+)
+
+
+def shares_one_unit_across_values(sentence: str) -> bool:
+    """Whether the sentence lists several measurements sharing a single unit."""
+    return bool(_SHARED_UNIT_LIST.search(normalise_text(sentence)))
+
+
+def looks_like_table_row(sentence: str) -> bool:
+    """Whether this pseudo-sentence is a flattened table row."""
+    s = normalise_text(sentence)
+    if any(re.search(c, s, re.I) for c in TABLE_ROW_CUES):
+        return True
+    # A genuine sentence rarely carries four or more pressure values; a
+    # flattened comparison table routinely does.
+    return len(parse_quantities(s)) >= 4
+
+
+def implausible_conditions(conditions: Dict[str, float]) -> List[str]:
+    """Condition keys whose values fall outside what an experiment can be."""
+    bad = []
+    for key, (low, high) in CONCENTRATION_BOUNDS.items():
+        if key in conditions and not (low <= conditions[key] <= high):
+            bad.append(f"{key}={conditions[key]:g}")
+    return bad
+
+
+def strip_error_terms(sentence: str) -> str:
+    """Remove the uncertainty half of every "x +- y" so only measurements parse.
+
+    Replaces "5.7 +- 0.55 kPa" with "5.7 kPa". The unit stays attached to the
+    measurement, which is what `parse_quantities` keys on.
+    """
+    return _ERROR_TERM.sub(lambda m: m.group(1), normalise_text(sentence))
 
 
 def _classify_value(sentence: str, quantities: Sequence[Quantity]) -> Tuple[str, List[str]]:
@@ -690,14 +790,56 @@ def extract_mechanics(
                 continue
             prop, ocr = "unspecified_modulus", False
 
-        quantities = parse_quantities(sentence)
+        # Error terms are stripped BEFORE parsing, so "39 +- 7.8 Pa" yields the
+        # measurement and not the uncertainty.
+        measured = strip_error_terms(sentence)
+        quantities = parse_quantities(measured)
         kind, notes = _classify_value(sentence, quantities)
         if kind in (SUSPECT_OCR_EXPONENT, LITERATURE_RANGE,
                     INSTRUMENT_SETTING, NON_POINT):
             quantities = []  # refuse to hand back a value we do not trust
+        if any(re.search(c, sentence, re.I) for c in _ORDER_CUES):
+            kind, quantities = ORDER_OF_MAGNITUDE, []
+            notes = notes + ["order-of-magnitude claim, not a point measurement"]
+        elif shares_one_unit_across_values(sentence):
+            kind, quantities = MULTI_SYSTEM, []
+            notes = notes + [
+                "several values share one unit; value-to-system mapping not "
+                "parsed"
+            ]
+        elif looks_like_table_row(sentence):
+            kind, quantities = TABLE_ROW, []
+            notes = notes + ["flattened table row or review summary table"]
+        elif len(quantities) > 1:
+            n_values = len(quantities)
+            # N values and M systems in one sentence, with no parsed mapping
+            # between them. The commonest full-text failure mode by far, and
+            # the one most likely to look like a success: the value is real,
+            # but which system and which concentration it belongs to is a
+            # guess. Refuse rather than attach an arbitrary pairing.
+            kind, quantities = MULTI_SYSTEM, []
+            notes = notes + [
+                f"{n_values} values in one sentence; value-to-system mapping "
+                f"not parsed"
+            ]
 
         window = collapsed[max(0, idx - condition_window): cursor + condition_window]
         conditions = extract_conditions(window)
+        # A concentration stated IN the sentence beats one found in the window:
+        # window pollution otherwise overwrites a correct in-sentence value with
+        # a neighbouring sample's (observed as 0.8 % w/v read as 1.0).
+        in_sentence = extract_conditions(sentence)
+        for key in CONCENTRATION_KEYS:
+            if key in in_sentence:
+                conditions = dict(conditions)
+                conditions[key] = in_sentence[key]
+        bad = implausible_conditions(conditions)
+        if bad:
+            conditions = {
+                k: v for k, v in conditions.items()
+                if k not in CONCENTRATION_BOUNDS
+                or not implausible_conditions({k: v})
+            }
 
         co_solute = False
         for key in CONCENTRATION_KEYS:
@@ -804,6 +946,40 @@ def load_excerpts(directory: Optional[str] = None) -> List[Excerpt]:
 GO = "go"
 MARGINAL = "marginal"
 NO_GO = "no-go"
+
+
+def deduplicate_hits(hits: Sequence["MechanicsHit"]) -> List["MechanicsHit"]:
+    """Collapse repeats of one measurement within a paper.
+
+    A paper states its headline number in the abstract, again in the results
+    and again in the conclusion. Those are one measurement, and counting them
+    separately inflates a yield figure threefold -- observed exactly, with a
+    294 Pa plateau appearing three times in one paper, twice under a property
+    label the sentence itself contradicts. Keeps the first occurrence whose
+    property type is not the unspecified fallback.
+    """
+    seen: Dict[Tuple, "MechanicsHit"] = {}
+    for hit in hits:
+        if not hit.quantities:
+            continue
+        # Key on the VALUE alone, not the value plus conditions. The same
+        # measurement restated in the abstract and the results often picks up a
+        # different subset of nearby conditions, so a conditions-aware key
+        # fails to collapse it -- observed with one 294 Pa plateau surviving
+        # twice. Among repeats, keep the richest: a named property over the
+        # fallback, then the most conditions.
+        key = tuple(sorted((q.low_pa, q.high_pa) for q in hit.quantities))
+        current = seen.get(key)
+        if current is None:
+            seen[key] = hit
+            continue
+        named = (current.property_type == "unspecified_modulus"
+                 and hit.property_type != "unspecified_modulus")
+        richer = (current.property_type == hit.property_type
+                  and len(hit.conditions) > len(current.conditions))
+        if named or richer:
+            seen[key] = hit
+    return list(seen.values())
 
 
 @dataclass
@@ -1005,7 +1181,14 @@ def _check_classification() -> None:
         ("The storage modulus reached 2.4 kPa at 1 Hz.", "storage_modulus", ABSOLUTE),
         ("The values of the storage modulus G0 are in the remarkable range of "
          "103-106 Pa.", "storage_modulus", SUSPECT_OCR_EXPONENT),
-        ("G0 exceeds G00 by a factor of 12.", "loss_modulus", RATIO_ONLY),
+        # Property label changed from loss_modulus when _classify_property
+        # moved to subject-first. G' is this sentence's subject and G'' is
+        # named only in the comparison, so storage_modulus is the right label.
+        # The pin was changed because real full texts showed the old list-order
+        # rule mislabelling "a storage modulus plateau of 294 Pa, a G'/G''
+        # ratio of ~10:1" as a loss modulus. The case's real purpose is the
+        # RATIO_ONLY value kind, which is unchanged.
+        ("G0 exceeds G00 by a factor of 12.", "storage_modulus", RATIO_ONLY),
         ("The gel showed high stiffness and good elasticity.",
          "unspecified_modulus", QUALITATIVE),
         ("Reported storage moduli for such gels vary from 100 to 500 Pa.",

@@ -346,6 +346,48 @@ Full roadmap (5 stages):
   its rho is bounded below regardless of merit - which is why `stacking only`
   (-0.200) and `cap descriptors only` (-0.210) coincide. Compare the MAE column
   against the baseline, not those two rhos against each other.
+  **Finding 19: full text clears the excerpt blocker, but naive extraction
+  overcounts 5x.** ROUTE CORRECTION, important: the Europe PMC REST endpoints
+  (`PMC<id>/fullTextXML`, `PMC<id>/supplementaryFiles`) currently return HTTP
+  **500** - including the exact `PMC11854865/supplementaryFiles` call that
+  fetched Simpson days earlier, so it is an OUTAGE, not a changed path (path
+  variants give 404). Use the **PMC Open Access S3 dataset**,
+  `pmc-oa-opendata.s3.amazonaws.com` (allowlisted via `*.amazonaws.com`), laid
+  out as per-article folders `PMC<id>.<version>/` with the JATS `.xml`, a plain
+  `.txt`, the PDF AND the supplementary files. Proof it is the same content:
+  `PMC11854865.1/ADMA-37-2415031-s001.docx` is 12,608,943 bytes, byte-identical
+  to the SI in `data/`. 59/59 full texts fetched, 59 distinct md5s.
+  Result: the unmodified extractor gave **27 attachable records from 59 full
+  texts vs 0 from 75 excerpts** - so Finding 10's diagnosis (the blocker is
+  condition adjacency, not the value) was RIGHT and full text is the fix.
+  **But hand-reading all 27 left ~3 standing - C.6 for the fourth time.**
+  Six failure modes, now guarded and pinned: (a) **the +- error term parsed as
+  the value** ("5.7 +- 0.55 kPa" -> 550 Pa not 5700), 5 of the 27, a TENFOLD
+  error that looks perfectly plausible and is Finding 11's `30 mM Cu2+` trap in
+  new clothes -> `strip_error_terms()`; (b) several values with one system each
+  -> `MULTI_SYSTEM`; (c) values SHARING ONE UNIT ("577.6, 905.0, and 33.4 Pa" -
+  only the last parses, so the multi-value guard never fired) ->
+  `shares_one_unit_across_values()`; (d) flattened table rows / review summary
+  tables in the .txt rendition -> `looks_like_table_row()`; (e) window
+  pollution (sentence says 0.8 % w/v, window supplied 1.0) -> in-sentence
+  conditions now win; (f) impossible conditions (0.00397 mg/mL, 29.58 % w/v) ->
+  `CONCENTRATION_BOUNDS`; plus order-of-magnitude-as-point ("on the order of
+  10^3 Pa [38]" -> 103 Pa) -> `_ORDER_CUES`, and one measurement counted 3x
+  (abstract/results/conclusion) -> `deduplicate_hits()`.
+  Two label fixes: `_classify_property()` now takes the property named EARLIEST
+  in the sentence, not first in the pattern list ("a storage modulus plateau of
+  294 Pa, a G'/G'' ratio of ~10:1" was labelled loss_modulus); and
+  `deduplicate_hits()` keys on the VALUE ALONE, since a restated measurement
+  picks up a different subset of conditions and survived a conditions-aware
+  key. **One pinned test was deliberately changed** with the first fix, with the
+  reason written into the test.
+  **Final yield: 5 records from 4 of 59 papers**, 5x below the naive 27.
+  Projection: ~0.08 records/paper, so the 843 OA hits for this query imply
+  **order 70 records**, not the ~400 the unguarded count implied. More than
+  double Simpson's 32 and worth harvesting, but NOT a general sequence->modulus
+  corpus on its own - and at this per-paper yield **supplementary tables are
+  the better target than prose**, which is how Simpson succeeded; the S3 route
+  serves those files too.
   **What it licenses.** 32 compounds / 21 sequences / 13 clusters is narrow
   and deep - close to the proposal's own fallback ("narrow to one peptide
   family, state the reduced generality"), not a general sequence->modulus
@@ -375,11 +417,13 @@ data IS still needed for generality. On that second front: Simpson is
 only 32 compounds / 21 sequences / 13 clusters. Excerpt mining is ruled out
 (`mechanics_extraction.py`); full-text extraction reusing its four
 attachability requirements is the transferable route. Still worth asking the
-Buehler group directly for `lamm-mit/PeptideModulus`. Apply the Europe PMC
-lesson first: for any CC-BY paper, try the open-access mirrors
-(`www.ebi.ac.uk/europepmc/...`, `europepmc.org`) before recording a dead end.
-Network note, corrected by use: `static-content.springer.com`, `zenodo.org`
-and `www.ebi.ac.uk` ARE reachable; PMC (`pmc.ncbi.nlm.nih.gov`) CAPTCHAs
+Buehler group directly for `lamm-mit/PeptideModulus`. Apply the open-access-mirror
+lesson first: for any CC-BY paper, try the mirrors before recording a dead end.
+Network note, corrected by use: `static-content.springer.com`, `zenodo.org` and
+`www.ebi.ac.uk` ARE reachable, BUT the Europe PMC `fullTextXML` and
+`supplementaryFiles` REST endpoints are currently 500-ing (see Finding 19) -
+use `pmc-oa-opendata.s3.amazonaws.com` instead, which serves full text AND
+supplementary files per article. PMC (`pmc.ncbi.nlm.nih.gov`) CAPTCHAs
 automated requests, and the Wiley and Leeds hosts are off-allowlist.
 
 **Immediate next step (Aim 3 / silk pipeline):** before scaling `orpo_trace_pool.py` further, make

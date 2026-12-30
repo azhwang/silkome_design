@@ -776,6 +776,69 @@ a property of the assembled stack rather than the monomer (co-facial overlap
 area from a packing calculation), or a learned embedding, which 32 compounds
 cannot fit. A third hand-built descriptor set is not the obvious next move.
 
+### Finding 19 — full text clears the excerpt blocker; naive extraction overcounts 5x
+
+The route recorded as "the transferable one" was full-text extraction reusing
+the four attachability requirements. It was tested, and both halves of the
+answer matter.
+
+**Route.** The Europe PMC REST endpoints (`PMC<id>/fullTextXML`,
+`PMC<id>/supplementaryFiles`) currently return **HTTP 500** — including for
+`PMC11854865/supplementaryFiles`, the exact call that fetched Simpson days
+earlier, so this is an outage and not a changed path. Probing variants only
+yields 404s. The working substitute is the **PMC Open Access S3 dataset** at
+`pmc-oa-opendata.s3.amazonaws.com` (allowlisted under `*.amazonaws.com`),
+organised as per-article folders `PMC<id>.<version>/` holding the JATS `.xml`,
+a plain `.txt`, the PDF **and the supplementary files**. Confirmation that it
+is the same content: `PMC11854865.1/ADMA-37-2415031-s001.docx` is 12,608,943
+bytes, byte-identical to the Simpson SI already in `data/`. 59 of 59 full texts
+fetched, 59 distinct checksums.
+
+**First half: full text works.** On 59 papers the unmodified extractor returned
+**27 attachable records**, against **0 from 75 excerpts**. The excerpt failure
+really was condition adjacency — the methods paragraph is present in a full
+text and absent from an excerpt — so the diagnosis in Finding 10 was right and
+the fix is the one it named.
+
+**Second half: 27 was wrong.** Hand-reading all 27 individually, as C.6
+requires and as this project has now had to do four times, left about three
+standing. Six distinct failure modes, each now guarded and pinned:
+
+| failure | example | guard |
+|---|---|---|
+| **the ± error parsed as the value** | "5.7 ± 0.55 kPa" → **550 Pa**, not 5700 | `strip_error_terms` |
+| several values, one system each | "390 Pa in contrast to 620 Pa … at 1.5 and 0.8 % w/v" | `MULTI_SYSTEM` |
+| values sharing one unit | "577.6, 905.0, and 33.4 Pa" — only the last parses | `shares_one_unit_across_values` |
+| flattened table rows | review summary tables in the `.txt` rendition | `looks_like_table_row` |
+| window pollution | sentence says 0.8 % w/v, window supplied 1.0 | in-sentence conditions win |
+| impossible conditions | 0.00397 mg/mL; 29.58 % w/v | `CONCENTRATION_BOUNDS` |
+| order-of-magnitude as a point | "on the order of 10³ Pa [38]" → 103 Pa | `_ORDER_CUES` |
+| one measurement counted 3× | 294 Pa in abstract, results and conclusion | `deduplicate_hits` |
+
+The ± bug is the one worth remembering: it is a **tenfold error that looks
+entirely plausible**, it produced five of the twenty-seven records, and no
+aggregate could have revealed it. It is the `30 mM Cu2+` trap from Finding 11
+in a new costume — a structurally perfect record describing the wrong number.
+
+Two further fixes each changed a label rather than a count: `_classify_property`
+now takes the property named **earliest** in the sentence rather than first in
+the pattern list, because "a storage modulus plateau of 294 Pa, a G′/G″ ratio of
+~10:1" was being labelled a loss modulus; and `deduplicate_hits` keys on the
+value alone, because the same measurement restated elsewhere picks up a
+different subset of conditions and so survived a conditions-aware key. One
+pinned test changed with the first of those, deliberately and with the reason
+recorded in the test itself.
+
+**Final yield: 5 records from 4 of 59 papers**, down 5× from the naive 27.
+
+**What that means for the data chase.** At ~0.08 attachable records per paper,
+the 843 open-access hits for this query imply **order 70 records**, not the
+~400 the unguarded number projected. That is still more than double Simpson's
+32 and worth harvesting, but it does not on its own produce a general
+sequence→modulus corpus, and the per-paper yield is low enough that
+**supplementary tables are the better target than prose** — which is, after
+all, how Simpson itself succeeded, and the S3 route serves those files too.
+
 ### What this corpus does and does not license
 
 It is 32 compounds of capped di/tripeptides, 21 sequences, 13 identity
